@@ -1,0 +1,62 @@
+import { readdir, readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const sectionsDir = path.join(root, 'src/engine/sections');
+const sectionFiles = (await readdir(sectionsDir)).filter(file => file.endsWith('.js')).sort();
+if (sectionFiles.length !== 18) throw new Error(`Expected 18 engine sections, found ${sectionFiles.length}`);
+
+const runtimeMarkers = [];
+for (const file of sectionFiles) {
+  const source = await readFile(path.join(sectionsDir, file), 'utf8');
+  const marker = source.match(/\*\s*(\d{2})\s*·/);
+  if (!marker) throw new Error(`Missing numbered section marker: ${file}`);
+  runtimeMarkers.push(Number(marker[1]));
+}
+if (runtimeMarkers.some((value, index) => value !== index)) {
+  throw new Error('Runtime sections are not in deterministic 00–17 order.');
+}
+
+const helpers = ['index.js', 'colors.js', 'transforms.js', 'bones.js'];
+for (const file of helpers) {
+  const helperPath = path.join(root, 'src/engine/core', file);
+  const source = await readFile(helperPath, 'utf8');
+  if (!source.includes('export ')) throw new Error(`Core helper is not an ES module: ${file}`);
+  const syntax = spawnSync(process.execPath, ['--check', helperPath], { encoding: 'utf8' });
+  if (syntax.status !== 0) throw new Error(syntax.stderr || `Syntax check failed: ${file}`);
+}
+
+for (const file of sectionFiles) {
+  const sectionPath = path.join(sectionsDir, file);
+  const syntax = spawnSync(process.execPath, ['--check', sectionPath], { encoding: 'utf8' });
+  if (syntax.status !== 0) throw new Error(syntax.stderr || `Syntax check failed: ${file}`);
+}
+
+const core = await import(pathToFileURL(path.join(root, 'src/engine/core/index.js')).href);
+assert.deepEqual(core.mul([1, 0, 0, 1, 0, 0], [1, 0, 0, 1, 7, 9]), [1, 0, 0, 1, 7, 9]);
+assert.deepEqual(core.rotAbout(0, [10, 20]), [1, 0, -0, 1, 0, 0]);
+assert.equal(core.ds(5, 3, [0, 0], [10, 0]), 3);
+const sampleBone = core.B('test', -1, [0, 0], [3, 4], 'arm');
+assert.equal(sampleBone.restLength, 5);
+assert.equal(sampleBone.poseClass, 'unclassified');
+
+const build = spawnSync(process.execPath, [path.join(root, 'scripts/build.mjs'), '--single'], {
+  cwd: root,
+  encoding: 'utf8'
+});
+if (build.status !== 0) throw new Error(build.stderr || build.stdout || 'Build failed');
+
+const runtimePath = path.join(root, 'dist/engine/runtime.js');
+const runtimeCheck = spawnSync(process.execPath, ['--check', runtimePath], { encoding: 'utf8' });
+if (runtimeCheck.status !== 0) throw new Error(runtimeCheck.stderr || 'Runtime syntax check failed');
+
+const singleFile = await readFile(path.join(root, 'dist/Spritesheet_Studio.html'), 'utf8');
+if (!singleFile.includes('Spritesheet Studio v5.9.1 — Single-file Test Build')) throw new Error('Single-file build title mismatch.');
+if (!singleFile.includes("defineProperty(window, 'SpritesheetStudio'")) throw new Error('Diagnostics API missing from single-file build.');
+if (/<script[^>]+src=|<link[^>]+href="https?:/i.test(singleFile)) throw new Error('Single-file build unexpectedly references external assets.');
+
+console.log('Checks passed: 18 ordered engine sections, 4 ES modules, pure-helper unit checks, source/runtime syntax, modular build, and standalone build.');

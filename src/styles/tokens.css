@@ -1,0 +1,11 @@
+/* Design tokens: base palette followed by the refined application palette. */
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#666;--card:#f4f4f2;--bd:#ddd;--ac:#5b4bdb}
+@media(prefers-color-scheme:dark){:root{--bg:#161618;--fg:#eee;--mut:#9a9a9a;--card:#222226;--bd:#33333a;--ac:#8b7dff}}
+:root{
+  color-scheme:light;
+  --bg:#f3f5f9;--fg:#182235;--mut:#68758a;--card:#fff;--bd:#dfe5ee;
+  --ac:#5755c9;--ac-soft:#eeedff;--success:#17845b;--shadow:0 5px 18px rgba(22,34,54,.055);
+}
+@media(prefers-color-scheme:dark){
+ :root{color-scheme:dark;--bg:#11151d;--fg:#edf1f8;--mut:#a0adbf;--card:#1a202b;--bd:#303949;--ac:#938cff;--ac-soft:#292744;--success:#55c99a;--shadow:0 6px 20px rgba(0,0,0,.18)}
+}

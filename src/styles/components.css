@@ -1,0 +1,42 @@
+/* ============================================================================
+   DESIGN SYSTEM — restrained desktop-tool styling, no external assets
+   ============================================================================ */
+body{max-width:1480px;padding:22px;background:var(--bg);line-height:1.48;letter-spacing:.005em}
+.app-header{display:flex;align-items:center;gap:13px;margin:0 0 18px;padding:2px 2px 14px;border-bottom:1px solid var(--bd)}
+.app-brand-mark{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border-radius:13px;background:var(--ac);color:#fff;font-size:13px;font-weight:800;letter-spacing:.04em;box-shadow:0 5px 14px color-mix(in srgb,var(--ac) 24%,transparent)}
+.app-brand-copy{min-width:0}
+.app-brand-copy h1{margin:0;font-size:21px;font-weight:750;letter-spacing:-.025em}
+.app-brand-copy h1 small{display:inline-block;margin-inline-start:7px;color:var(--mut);font-size:11px;font-weight:600;letter-spacing:0}
+.app-brand-copy p{margin:3px 0 0;color:var(--mut);font-size:12px}
+.app-build-tag{margin-inline-start:auto;padding:6px 10px;border:1px solid var(--bd);border-radius:999px;color:var(--mut);font-size:11px;white-space:nowrap}
+.g{grid-template-columns:minmax(305px,355px) minmax(0,1fr);gap:17px;align-items:start}
+.g>div{min-width:0}
+.card{padding:15px;border:1px solid var(--bd);border-radius:15px;box-shadow:var(--shadow);background:var(--card)}
+.card+ .card{margin-top:12px}
+label{gap:9px;margin:8px 0;font-size:12px}
+label>span{min-width:94px;color:var(--mut)}
+small,.hint,#st{font-size:11px}
+.hint{line-height:1.55;color:var(--mut)}
+button{min-height:31px;padding:7px 12px;border-radius:8px;background:var(--ac);font-weight:650;transition:filter .14s ease,transform .14s ease,box-shadow .14s ease}
+button:hover{filter:brightness(1.07);box-shadow:0 3px 9px rgba(48,48,110,.13)}
+button:active{transform:translateY(1px)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+button.s{background:transparent;border:1px solid var(--bd);font-weight:550}
+button.s:hover{background:var(--ac-soft);color:var(--fg)}
+input[type=number],input[type=text],select{min-height:29px;border-color:var(--bd);border-radius:7px}
+input[type=range]{accent-color:var(--ac)}
+#drop{border-color:#aeb8c8;border-radius:11px;background:color-mix(in srgb,var(--card) 90%,var(--ac-soft));padding:15px}
+#drop.h{border-color:var(--ac);background:var(--ac-soft)}
+#st{display:block;margin-top:8px;font-weight:600}
+.cb{border:1px solid var(--bd);border-radius:10px;background-color:#eef1f5}
+#pv{width:240px;height:240px}
+#ed{border-radius:10px}
+.r{gap:15px}
+.sh{border:1px solid var(--bd);border-radius:13px;box-shadow:var(--shadow)}
+#sh{image-rendering:auto}
+#bl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:9px}
+#bl button{width:100%;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:start}
+#pp{padding:11px;border:1px solid var(--bd);border-radius:11px;background:color-mix(in srgb,var(--card) 92%,var(--bg))}
+#orientBox{padding:8px 10px;border-inline-start:3px solid var(--ac);border-radius:5px;background:var(--ac-soft)}
+@media(max-width:900px){body{padding:13px}.g{grid-template-columns:1fr}.app-build-tag{display:none}}
+@media(max-width:560px){.app-header{align-items:flex-start}.app-brand-copy h1{font-size:18px}.app-brand-copy h1 small{display:block;margin:2px 0 0}.r{gap:10px}#bl{grid-template-columns:1fr 1fr}}
