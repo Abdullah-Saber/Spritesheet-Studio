@@ -4,136 +4,143 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="A browser-based 2D sprite rigging, animation, and spritesheet authoring studio.">
-<meta name="theme-color" content="#f3f5f9">
+<meta name="theme-color" content="#eceff5">
 <title>Spritesheet Studio — Source Project</title>
 <link rel="stylesheet" href="./styles/tokens.css">
 <link rel="stylesheet" href="./styles/base.css">
 <link rel="stylesheet" href="./styles/components.css">
 </head>
 <body>
-<header class="app-header">
- <div class="app-brand-mark" aria-hidden="true">SS</div>
- <div class="app-brand-copy">
-  <h1>Spritesheet Studio <small>v5.9.1 · Modular Source</small></h1>
-  <p>2D sprite rigging · pose analysis · animation · spritesheet export</p>
- </div>
- <div class="app-build-tag">Modular source · Offline build</div>
-</header>
-<main class="g">
-<div>
-<div class="card">
- <div id="drop">اسحب صورة هنا / اضغط للاختيار / Ctrl+V</div>
+<header class="topbar">
+ <div class="brand"><div class="mark" aria-hidden="true">SS</div><div><b>Spritesheet Studio</b><small>v5.9.1</small></div></div>
+ <div id="drop" role="button" tabindex="0" title="اسحب صورة في أي مكان، أو اضغط للاختيار">ارفع صورة <kbd>Ctrl+V</kbd></div>
  <input type="file" id="f" accept="image/*" hidden>
- <div id="st">جاهز</div>
- <label class="ck"><input type="checkbox" id="rm" class="o" checked>شيل الخلفية (ذكي)</label>
- <label><span>تسامح الإزالة (0 = تلقائي)</span><input type="range" id="bgTol" class="o" min="0" max="40" value="0"><output></output></label>
- <small class="hint">التلقائي بيقيس ضوضاء ألوان حدود الصورة نفسها ويحدد التسامح المناسب: خلفية سادة نظيفة = تسامح ضيق جدًا فحدود الشخصية الداكنة ما تتاكلش، خلفية متدرجة/متلونة = تسامح أوسع. ارفعه يدوي لو فضلت بقايا خلفية، أو خليه 0 وخلاص. ألوان الخلفية بتتجمع من الإطار الخارجي، واللون اللي ظاهر على أقل من 3 جهات من الصورة مش بيتعامل كخلفية (السيف اللي خارج من الحافة بيفضل موجود).</small>
- <div class="r">
-  <label class="ck" style="flex:1"><input type="checkbox" id="bgFringe" class="o" checked><span>تنظيف حواف (de-fringe)</span></label>
-  <label class="ck" style="flex:1"><input type="checkbox" id="bgFeather" class="o" checked><span>ألفا ناعمة عند الحد</span></label>
+ <div id="st" role="status" aria-live="polite">جاهز</div>
+ <div class="top-actions">
+  <select id="anim" title="الحركة" class="o"><option>idle</option><option selected>walk</option><option>run</option><option>jump</option><option>attack</option><option>hurt</option></select>
+  <button id="dp" title="تصدير الشيت الحالي PNG">PNG</button><button id="dj" class="s" title="تصدير بيانات الحركة JSON">JSON</button><button id="da" class="s" title="Atlas بكل الحركات">Atlas</button>
+  <label class="ck"><input type="checkbox" id="hintToggle"><span>تلميحات</span></label>
  </div>
- <small class="hint">de-fringe بيفك تلوث لون الخلفية من آخر ١–٢ بكسل حوالين الأسيت (الهالة اللي بتظهر كإطار ملون بعد القص) — يتعرف على اتجاه الخلفية عند كل نقطة حد ويمتصها من البكسل نفسه. الألفا الناعمة بتحسب حد الأسيت من متوسط الفيضان مش عتبة قاسية، فمفيش درجة حادة على الحافة.</small>
- <small id="bgReport" class="hint" style="display:none"></small>
-</div>
-<div class="card">
- <label><span>الحركة</span><select id="anim" class="o"><option>idle</option><option selected>walk</option><option>run</option><option>jump</option><option>attack</option><option>hurt</option></select></label>
- <label><span>المنظور</span><select id="orient" class="o"><option value="auto" selected>تلقائي (كشف من الصورة)</option><option value="front">أمامي — واقف بوجهك</option><option value="side">جانبي — بروفايل</option><option value="horizontal">أفقي — واقع بالعرض</option></select></label>
- <small class="hint">الكشف التلقائي بيقيس عرض الجسم مقابل ارتفاعه، وعدد الرجلين اللي بيتشوفوا، ومقارنة عرض الكتف بالورك، فيقرر الجسم واقف قدامك (front)، ولا بروفايل جانبي (side)، ولا واقع أفقيًا زي السمكة والطيور (horizontal). ممكن تتجاوز قراره من هنا.</small>
- <label class="ck"><input type="checkbox" id="colGuard" class="o" checked><span>سور لوني — الأجزاء اللونية ما تتقطعش بين عظمتين</span></label>
- <small class="hint">لما يكون دراع بلون تاني لابس فوق الجذع، السور اللوني بيمنع بكسلات الدراع تتسرب لمنطقة الجذع أثناء التقسيم الجيوديسي، والجزء اللوني الكبير يفضل مقسّمًا مكانيًا بين العظام، والتفاصيل الصغيرة فقط تتبع أقرب عظمة.</small>
- <label class="ck"><input type="checkbox" id="ovlFix" class="o" checked><span>حل التداخل اللوني — الجزء المندوب للعظمة الأقرب لونًا</span></label>
- <label class="ck"><input type="checkbox" id="thinFix" class="o" checked><span>تكملة الأجزاء الدقيقة — الخيوط والملحقات تتبع أقرب محور</span></label>
- <label class="ck"><input type="checkbox" id="strictRig" class="o" checked><span>عزل تشريحي صارم — احمِ الجذع/العظمة الأم من تسرب الدراع أو الساق</span></label>
- <small class="hint">يمنع العظمة الابنة من الاستحواذ على قلب منطقة العظمة الأم، مع ترك مساحة صغيرة حول المفصل حتى يفضل الاتصال سليمًا. ده فصل ملكية البكسلات، مش مجرد تقليل قوة الحركة.</small>
- <label class="ck"><input type="checkbox" id="clSwing" class="o" checked><span>قيّد الحركة داخل حدود الجسم</span></label>
- <small class="hint">بيقيّم لكل عظمة المدى الآمن للتأرجح من حدود منطقتها، فالمفصل ما يقلبش جوه الجسم ولا يفتح فراغ واضح. شيله لو عايز حرية كاملة.</small>
- <label><span>محرك الحركة</span><select id="mode" class="o"><option value="articulated" selected>Rigid + Joint Overlap (موصى به)</option><option value="cutout">Rigid Cutout (V3 للمقارنة)</option><option value="mesh">Full Mesh (تجريبي — مطّ الخامة)</option></select></label>
- <small class="hint">الوضع الموصى به لا يمدّ أو يشوّه أي جزء؛ يكرر رقعة بيضوية حول المفصل بين العظمتين لتظل الوصلة مغطاة أثناء الدوران في اتجاه التأرجح.</small>
- <label><span>تداخل المفصل %</span><input type="range" id="jr" class="o" min="3" max="18" value="10"><output></output></label>
- <small class="hint">مضاعف حجم رقعة المفصل البيضوية (المحور الأكبر عمودي على العظمة الابنة ليغطي اتجاه التأرجح). ارفعه لو ظهر فراغ، وقلله لو التداخل بقى واضحًا.</small>
- <label><span>كثافة الـ Mesh</span><input type="range" id="mc" class="o" min="6" max="24" step="2" value="12"><output></output></label>
- <label><span>نعومة المفاصل</span><input type="range" id="soft" class="o" min="20" max="120" value="70"><output></output></label>
- <label class="ck"><input type="checkbox" id="mg" class="o"><span>اعرض شبكة الـ Mesh (للوضع التجريبي)</span></label>
- <label class="ck"><input type="checkbox" id="pad" class="o" checked><span>Texture edge padding (تقليل الهالات والفواصل الدقيقة)</span></label>
- <small class="hint">Edge padding يمد ألوان الحواف داخل البكسلات الشفافة لتحسين الاستيفاء؛ لا يخترع أجزاء تشريحية مخفية.</small>
- <label class="ck"><input type="checkbox" id="gl" class="o" checked><span>Ground lock — تثبيت القدم على الأرض</span></label>
- <label class="ck"><input type="checkbox" id="sw" class="o" checked><span>Sweep fill — ملء فراغات المفاصل بنفس لون العضو</span></label>
- <label class="ck"><input type="checkbox" id="ui" class="o" checked><span>Occlusion Reconstruction — استكمال الجسم المخفي خلف الدرع/الإكسسوار/الدراع</span></label>
- <label><span>مدى منطقة الترميم %</span><input type="range" id="uiRange" class="o" min="80" max="190" value="135"><output></output></label>
- <small class="hint">لما جزء متحرك يغطي الجذع، الأداة تحدد الجزء المتداخل من قناع العظمة الابنة داخل نطاق جسم العظمة الأم، ثم تعيد بناءه من ألوان وخامات مرئية مجاورة. الترميم ينسخ ألوان RGB موجودة بالفعل من نفس الأسيت (من غير متوسطات تنتج ألوانًا جديدة). المنطقة المخفية بالكامل لا يمكن معرفة تفاصيلها الأصلية يقينًا، لذلك ده استكمال متوافق مع الباليت وليس استرجاعًا حرفيًا للرسم الأصلي.</small>
- <label class="ck"><input type="checkbox" id="cl" class="o" checked><span>سدّ الشقوق الدقيقة</span></label>
- <label><span>عرض الشق px</span><input type="range" id="clr" class="o" min="1" max="3" value="1"><output></output></label>
- <label class="ck"><input type="checkbox" id="sd" class="o" checked><span>ظل تحت الشخصية</span></label>
- <label><span>حركة ثانوية %</span><input type="range" id="sec" class="o" min="0" max="150" value="100"><output></output></label>
- <small class="hint">الحركة الثانوية = تأخّر الراس والساعد والديل واللي بعده عن حركة أبوه (drag / follow-through).</small>
- <label><span>الفريمز</span><input type="range" id="n" class="o" min="2" max="16" value="8"><output></output></label>
- <label><span>حجم الفريم</span><select id="S" class="o"><option>64</option><option selected>128</option><option>256</option><option>512</option></select></label>
- <label><span>FPS</span><input type="range" id="fps" class="o" min="4" max="30" value="10"><output></output></label>
- <label><span>قوة الحركة %</span><input type="range" id="amp" class="o" min="30" max="200" value="85"><output></output></label>
- <label><span>أعمدة الشيت</span><input type="number" id="cols" class="o" min="1" max="16" value="8"></label>
- <label class="ck"><input type="checkbox" id="px" class="o"><span>Pixel art</span></label>
- <label class="ck"><input type="checkbox" id="fl" class="o"><span>قلب</span></label>
- <div><button id="dp">PNG</button><button id="dj" class="s">JSON</button><button id="da" class="s">Atlas كل الحركات</button></div>
-</div>
-</div>
-<div>
-<div class="card r">
- <div><canvas id="pv" class="cb"></canvas><small>Preview — أجزاء صلبة بدون مطّ</small></div>
- <div style="flex:1;min-width:260px"><canvas id="ed" class="cb"></canvas>
-  <small>الدايرة = مفصل، المربع = نهاية العظمة. مرّر على منطقة ملونة لمعرفة عظمتها؛ أيسر سحب = توسيع، أيمن سحب = تقليص، Shift+سحب = رسم حر، وعجلة الماوس لتغيير حجم الفرشاة. اسحب نقاط العظام لتحريكها.</small></div>
-</div>
-<div class="card">
- <div class="r">
-  <div style="flex:1;min-width:200px">
-   <label><span>Preset</span><select id="ps"><option value="human">Humanoid (auto)</option><option value="quad">Quadruped</option><option value="bird">Bird / wings</option><option value="chain">Chain (snake/tail)</option><option value="blob">Blob (عظمة واحدة)</option><option value="empty">فاضي</option></select><button id="pa" class="s">Preset</button></label>
-   <button id="autoRig">Smart Auto-Rig — حلّل الجسم وحدود تأثير العظام</button>
-   <small id="rigReport" class="hint">يقدّر المفاصل من شكل الجسم، ثم يقيّم مساحة/محور/لون المناطق المتصلة وجوارها التشريحي. المناطق التي تعبر أكثر من عظمة تُقسّم محليًا حسب أقرب أجزاء الجسم، حتى لا يثبت الـ outline أو لون متصل مع عظمة واحدة.</small>
- <div id="orientBox" class="hint" style="display:none"></div>
-   <button id="rebuildInfluence" class="s">إعادة تحليل حدود ومدى تأثير العظام</button>
-   <button id="snapTips" class="s">مدّ العظام لآخر الطرف (Tip snap)</button>
-   <small class="hint">بيتتبّع محور الطرف بالـ distance transform (مش باللون) لحد آخر بكسل، فاليد والقدم والديل بيتحسبوا جزء من الطرف حتى لو لونهم مختلف عن الكم أو البنطلون.</small>
-   <label><span>تسامح اللون</span><input type="range" id="ct" class="o" min="10" max="120" value="40"><output></output></label>
-   <label class="ck"><input type="checkbox" id="rgp" class="o"><span>اعرض الأجزاء اللونية (حدود)</span></label>
-   <button id="partBtn" class="s">ربط جزء بالعظمة المحددة</button>
-   <small class="hint">الصورة بتتقسم لأجزاء لونية متصلة (يد، كم، حذاء، شعر…). الجزء الصغير بيتحرك كله مع عظمة واحدة ومش بيتقطّع. لو التعرف التلقائي غلط: اختار عظمة، فعّل الزرار، واضغط على الجزء. Shift+ضغطة = إلغاء الربط.</small>
-   <small class="hint">الانتشار متباين الخواص: رخيص على طول المحور، غالي عمودي عليه — فكل عظمة تتبع شريحتها. الحاجز المفصلي يمنع الابن من ابتلاع منطقة الأب. الألوان + الحدود تعرض التقسيم الفعلي.</small>
-   <div class="card" style="padding:9px;margin:8px 0">
-    <b style="font-size:13px">تعديل مباشر بالماوس</b>
-    <small class="hint" id="infStatus">مرّر على أي منطقة ملونة لمعرفة العظمة التابعة لها. اسحب بزر الماوس الأيسر لتوسيعها، وبزر الماوس الأيمن لتقليصها. Shift + سحب يرسم منطقة حرة. عجلة الماوس تغيّر حجم الفرشاة، و Ctrl+Z للتراجع. اسحب نقاط المفاصل لتحريك العظام كالمعتاد.</small>
-   </div>
-   <button id="badd">+ عظمة (اسحب على الصورة)</button><button id="bdel" class="s">حذف المحددة</button>
-   <label class="ck"><input type="checkbox" id="pairMode" class="o"><span>Pair Mode — تعديل الزوج معًا (اختياري)</span></label>
-   <button id="autoPair" class="s">اكتشاف أزواج اليمين/الشمال</button>
-   <small class="hint">عند تفعيل Pair Mode، تحريك مفصل في جهة ينعكس على العظمة المقابلة حول محور منتصف الشخصية. قوة الحركة ومدى التأثير يتزامنان؛ الـ Phase يظل مستقلًا.</small>
-   <label class="ck"><input type="checkbox" id="rg" class="o" checked><span>اعرض مناطق وحدود تأثير كل عظمة</span></label>
-   <button id="brushBtn" class="s">فرشاة: تجاهل التداخل</button><button id="brushClr" class="s">مسح الفرشاة</button>
-   <label><span>حجم الفرشاة</span><input type="range" id="brs" min="2" max="40" value="10"><output></output></label>
-   <small class="hint">ارسم على مناطق (شعر، إكسسوار، حزام…) مش عايز فيها ملء فراغات ولا نسخ تداخل. Shift = مسح.</small>
-   <label><span>تداخل الطبقات %</span><input type="range" id="ov" class="o" min="0" max="6" step=".5" value="1.5"><output></output></label><small class="hint">يؤثر على محرك Cutout القديم فقط؛ في الوضع الموصى به يتم إصلاح الوصلة برقعة مفصل بيضوية محلية.</small>
-   <div id="bl"></div>
-  </div>
-  <div id="pp" style="flex:1;min-width:220px;display:none">
+</header>
+<main class="studio">
+<aside class="side">
+ <input type="radio" name="tab" id="tab-rig" class="tab-input" checked>
+ <input type="radio" name="tab" id="tab-anim" class="tab-input">
+ <input type="radio" name="tab" id="tab-img" class="tab-input">
+ <input type="radio" name="tab" id="tab-fx" class="tab-input">
+ <nav class="tab-bar"><label for="tab-rig">العظام</label><label for="tab-anim">الحركة</label><label for="tab-img">الصورة</label><label for="tab-fx">الجودة</label></nav>
+ <div class="panels">
+<section class="panel" data-panel="rig">
+ <div class="group">
+  <h3>التقسيم التلقائي</h3>
+  <label><select id="ps"><option value="human">Humanoid (auto)</option><option value="quad">Quadruped</option><option value="bird">Bird / wings</option><option value="chain">Chain (snake/tail)</option><option value="blob">Blob (عظمة واحدة)</option><option value="empty">فاضي</option></select><button id="pa" class="s">طبّق</button></label>
+  <button id="autoRig" class="btn-block">Smart Auto-Rig — حلّل الجسم وحدود تأثير العظام</button>
+  <div class="btn-row"><button id="rebuildInfluence" class="s">إعادة تحليل حدود ومدى تأثير العظام</button><button id="snapTips" class="s">مدّ العظام لآخر الطرف (Tip snap)</button></div>
+  <small class="hint">بيتتبّع محور الطرف بالـ distance transform (مش باللون) لحد آخر بكسل، فاليد والقدم والديل بيتحسبوا جزء من الطرف حتى لو لونهم مختلف عن الكم أو البنطلون.</small>
+  <small id="rigReport" class="info">يقدّر المفاصل من شكل الجسم، ثم يقيّم مساحة/محور/لون المناطق المتصلة وجوارها التشريحي. المناطق التي تعبر أكثر من عظمة تُقسّم محليًا حسب أقرب أجزاء الجسم، حتى لا يثبت الـ outline أو لون متصل مع عظمة واحدة.</small>
+ </div>
+ <div class="group">
+  <h3>العظام</h3>
+  <div id="bl"></div>
+  <label class="ck"><input type="checkbox" id="pairMode" class="o"><span>Pair Mode — تعديل الزوج معًا (اختياري)</span></label>
+  <div class="btn-row"><button id="autoPair" class="s">اكتشاف أزواج اليمين/الشمال</button></div>
+  <small class="hint">عند تفعيل Pair Mode، تحريك مفصل في جهة ينعكس على العظمة المقابلة حول محور منتصف الشخصية. قوة الحركة ومدى التأثير يتزامنان؛ الـ Phase يظل مستقلًا.</small>
+  <div id="pp" style="display:none">
    <label><span>الاسم</span><input type="text" id="bn"></label>
    <label><span>الأب</span><select id="bpar"></select></label>
    <label><span>الدور</span><select id="brole"><option value="none">ثابت</option><option value="body">جذع</option><option value="head">راس</option><option value="arm">دراع (بيضرب)</option><option value="arm2">دراع تاني</option><option value="leg">رجل/فخد</option><option value="knee">ركبة/ساق</option><option value="elbow">كوع/ساعد</option><option value="wave">ديل/مجسّات</option><option value="flap">جناح</option></select></label>
    <label><span>القوة %</span><input type="range" id="bamp" min="-200" max="200" value="100"><output></output></label>
    <label><span>الطور %</span><input type="range" id="bph" min="0" max="100" value="0"><output></output></label>
    <label><span>توسيع التأثير %</span><input type="range" id="brw" min="30" max="300" value="100"><output></output></label>
-   <small id="bInfluenceInfo" class="hint">حدود التأثير المحسوبة ستظهر هنا.</small>
+   <small id="bInfluenceInfo" class="info">حدود التأثير المحسوبة ستظهر هنا.</small>
    <small class="hint">مؤشر التوسيع يغيّر حصة العظمة في التقسيم الذكي؛ 100% هو الاقتراح التلقائي من شكل الجسم ومحوره.</small>
    <label><span>ترتيب الرسم</span><input type="number" id="bz" min="-9" max="9" value="0"></label>
    <label><span>الزوج المقابل</span><select id="bpair"><option value="">بدون زوج</option></select></label>
    <label><span>حرية الحركة %</span><input type="range" id="bMobility" min="0" max="150" value="100"><output></output></label>
    <label class="ck"><input type="checkbox" id="bContact"><span>تثبيت نقطة النهاية (جيب / مسكة / تلامس)</span></label>
-   <small id="bPoseInfo" class="hint">تحليل وضعية العظمة سيظهر هنا.</small>
+   <small id="bPoseInfo" class="info">تحليل وضعية العظمة سيظهر هنا.</small>
    <button id="captureRestPose" class="s">اعتماد الوضعية الحالية كـ Rest Pose</button>
    <small class="hint">البرنامج يحافظ على زاوية وطول العظمة الحاليين، ويقلّل الحركة تلقائيًا في الوضعيات المقيدة. تثبيت نقطة النهاية يحتاج عظمة أب وعظمة ابن (مثل upperArm → forearm).</small>
    <label class="ck"><input type="checkbox" id="bfree"><span>حرّة: تجاهل التداخل والملء حوالين العظمة دي</span></label>
   </div>
  </div>
-</div>
-<div class="card sh cb"><canvas id="sh"></canvas></div>
-</div>
+ <div class="group">
+  <h3>الأجزاء اللونية</h3>
+  <label><span>تسامح اللون</span><input type="range" id="ct" class="o" min="10" max="120" value="40"><output></output></label>
+  <small class="hint">الصورة بتتقسم لأجزاء لونية متصلة (يد، كم، حذاء، شعر…). الجزء الصغير بيتحرك كله مع عظمة واحدة ومش بيتقطّع. لو التعرف التلقائي غلط: اختار عظمة، فعّل الزرار، واضغط على الجزء. Shift+ضغطة = إلغاء الربط.</small>
+  <small class="hint">الانتشار متباين الخواص: رخيص على طول المحور، غالي عمودي عليه — فكل عظمة تتبع شريحتها. الحاجز المفصلي يمنع الابن من ابتلاع منطقة الأب. الألوان + الحدود تعرض التقسيم الفعلي.</small>
+ </div>
+</section>
+<section class="panel" data-panel="anim">
+ <div class="group"><h3>التوقيت</h3><label><span>الفريمز</span><input type="range" id="n" class="o" min="2" max="16" value="8"><output></output></label><label><span>FPS</span><input type="range" id="fps" class="o" min="4" max="30" value="10"><output></output></label><label><span>أعمدة الشيت</span><input type="number" id="cols" class="o" min="1" max="16" value="8"></label></div>
+ <div class="group"><h3>الحركة</h3><label><span>قوة الحركة %</span><input type="range" id="amp" class="o" min="30" max="200" value="85"><output></output></label><label><span>حركة ثانوية %</span><input type="range" id="sec" class="o" min="0" max="150" value="100"><output></output></label><small class="hint">الحركة الثانوية = تأخّر الراس والساعد والديل واللي بعده عن حركة أبوه (drag / follow-through).</small><label class="ck"><input type="checkbox" id="gl" class="o" checked><span>Ground lock — تثبيت القدم على الأرض</span></label><label class="ck"><input type="checkbox" id="sd" class="o" checked><span>ظل تحت الشخصية</span></label></div>
+ <div class="group"><h3>الإخراج</h3><label><span>حجم الفريم</span><select id="S" class="o"><option>64</option><option selected>128</option><option>256</option><option>512</option></select></label><label class="ck"><input type="checkbox" id="px" class="o"><span>Pixel art</span></label><label class="ck"><input type="checkbox" id="fl" class="o"><span>قلب</span></label></div>
+</section>
+<section class="panel" data-panel="img">
+ <div class="group">
+  <h3>إزالة الخلفية</h3>
+  <label class="ck"><input type="checkbox" id="rm" class="o" checked>شيل الخلفية (ذكي)</label>
+  <label><span>تسامح الإزالة (0 = تلقائي)</span><input type="range" id="bgTol" class="o" min="0" max="40" value="0"><output></output></label>
+  <small class="hint">التلقائي بيقيس ضوضاء ألوان حدود الصورة نفسها ويحدد التسامح المناسب: خلفية سادة نظيفة = تسامح ضيق جدًا فحدود الشخصية الداكنة ما تتاكلش، خلفية متدرجة/متلونة = تسامح أوسع. ارفعه يدوي لو فضلت بقايا خلفية، أو خليه 0 وخلاص. ألوان الخلفية بتتجمع من الإطار الخارجي، واللون اللي ظاهر على أقل من 3 جهات من الصورة مش بيتعامل كخلفية (السيف اللي خارج من الحافة بيفضل موجود).</small>
+  <div class="btn-row" style="display:block"><label class="ck" style="flex:1"><input type="checkbox" id="bgFringe" class="o" checked><span>تنظيف حواف (de-fringe)</span></label><label class="ck" style="flex:1"><input type="checkbox" id="bgFeather" class="o" checked><span>ألفا ناعمة عند الحد</span></label></div>
+  <small class="hint">de-fringe بيفك تلوث لون الخلفية من آخر ١–٢ بكسل حوالين الأسيت (الهالة اللي بتظهر كإطار ملون بعد القص) — يتعرف على اتجاه الخلفية عند كل نقطة حد ويمتصها من البكسل نفسه. الألفا الناعمة بتحسب حد الأسيت من متوسط الفيضان مش عتبة قاسية، فمفيش درجة حادة على الحافة.</small>
+  <small id="bgReport" class="info" style="display:none"></small>
+ </div>
+ <div class="group">
+  <h3>المنظور</h3>
+  <label><span>المنظور</span><select id="orient" class="o"><option value="auto" selected>تلقائي (كشف من الصورة)</option><option value="front">أمامي — واقف بوجهك</option><option value="side">جانبي — بروفايل</option><option value="horizontal">أفقي — واقع بالعرض</option></select></label>
+  <small class="hint">الكشف التلقائي بيقيس عرض الجسم مقابل ارتفاعه، وعدد الرجلين اللي بيتشوفوا، ومقارنة عرض الكتف بالورك، فيقرر الجسم واقف قدامك (front)، ولا بروفايل جانبي (side)، ولا واقع أفقيًا زي السمكة والطيور (horizontal). ممكن تتجاوز قراره من هنا.</small>
+  <div id="orientBox" class="info" style="display:none"></div>
+ </div>
+ <div class="group"><details><summary>تقسيم متقدم</summary><div class="details-body">
+<label class="ck"><input type="checkbox" id="colGuard" class="o" checked><span>سور لوني — الأجزاء اللونية ما تتقطعش بين عظمتين</span></label><small class="hint">لما يكون دراع بلون تاني لابس فوق الجذع، السور اللوني بيمنع بكسلات الدراع تتسرب لمنطقة الجذع أثناء التقسيم الجيوديسي، والجزء اللوني الكبير يفضل مقسّمًا مكانيًا بين العظام، والتفاصيل الصغيرة فقط تتبع أقرب عظمة.</small><label class="ck"><input type="checkbox" id="ovlFix" class="o" checked><span>حل التداخل اللوني — الجزء المندوب للعظمة الأقرب لونًا</span></label><label class="ck"><input type="checkbox" id="thinFix" class="o" checked><span>تكملة الأجزاء الدقيقة — الخيوط والملحقات تتبع أقرب محور</span></label><label class="ck"><input type="checkbox" id="strictRig" class="o" checked><span>عزل تشريحي صارم — احمِ الجذع/العظمة الأم من تسرب الدراع أو الساق</span></label><small class="hint">يمنع العظمة الابنة من الاستحواذ على قلب منطقة العظمة الأم، مع ترك مساحة صغيرة حول المفصل حتى يفضل الاتصال سليمًا. ده فصل ملكية البكسلات، مش مجرد تقليل قوة الحركة.</small><label class="ck"><input type="checkbox" id="clSwing" class="o" checked><span>قيّد الحركة داخل حدود الجسم</span></label><small class="hint">بيقيّم لكل عظمة المدى الآمن للتأرجح من حدود منطقتها، فالمفصل ما يقلبش جوه الجسم ولا يفتح فراغ واضح. شيله لو عايز حرية كاملة.</small><label class="ck"><input type="checkbox" id="pad" class="o" checked><span>Texture edge padding (تقليل الهالات والفواصل الدقيقة)</span></label><small class="hint">Edge padding يمد ألوان الحواف داخل البكسلات الشفافة لتحسين الاستيفاء؛ لا يخترع أجزاء تشريحية مخفية.</small>
+</div></details></div>
+</section>
+<section class="panel" data-panel="fx">
+ <div class="group">
+  <h3>محرك الحركة</h3>
+  <label><span>محرك الحركة</span><select id="mode" class="o"><option value="articulated" selected>Rigid + Joint Overlap (موصى به)</option><option value="cutout">Rigid Cutout (V3 للمقارنة)</option><option value="mesh">Full Mesh (تجريبي — مطّ الخامة)</option></select></label>
+  <small class="hint">الوضع الموصى به لا يمدّ أو يشوّه أي جزء؛ يكرر رقعة بيضوية حول المفصل بين العظمتين لتظل الوصلة مغطاة أثناء الدوران في اتجاه التأرجح.</small>
+  <label><span>تداخل المفصل %</span><input type="range" id="jr" class="o" min="3" max="18" value="10"><output></output></label>
+  <small class="hint">مضاعف حجم رقعة المفصل البيضوية (المحور الأكبر عمودي على العظمة الابنة ليغطي اتجاه التأرجح). ارفعه لو ظهر فراغ، وقلله لو التداخل بقى واضحًا.</small>
+  <details><summary>Mesh — تجريبي</summary><div class="details-body">
+<label><span>كثافة الـ Mesh</span><input type="range" id="mc" class="o" min="6" max="24" step="2" value="12"><output></output></label><label><span>نعومة المفاصل</span><input type="range" id="soft" class="o" min="20" max="120" value="70"><output></output></label><label class="ck"><input type="checkbox" id="mg" class="o"><span>اعرض شبكة الـ Mesh (للوضع التجريبي)</span></label>
+</div></details>
+ </div>
+ <div class="group">
+  <h3>ملء الفراغات</h3>
+  <label class="ck"><input type="checkbox" id="sw" class="o" checked><span>Sweep fill — ملء فراغات المفاصل بنفس لون العضو</span></label><label class="ck"><input type="checkbox" id="ui" class="o" checked><span>Occlusion Reconstruction — استكمال الجسم المخفي خلف الدرع/الإكسسوار/الدراع</span></label><label><span>مدى منطقة الترميم %</span><input type="range" id="uiRange" class="o" min="80" max="190" value="135"><output></output></label>
+  <small class="hint">لما جزء متحرك يغطي الجذع، الأداة تحدد الجزء المتداخل من قناع العظمة الابنة داخل نطاق جسم العظمة الأم، ثم تعيد بناءه من ألوان وخامات مرئية مجاورة. الترميم ينسخ ألوان RGB موجودة بالفعل من نفس الأسيت (من غير متوسطات تنتج ألوانًا جديدة). المنطقة المخفية بالكامل لا يمكن معرفة تفاصيلها الأصلية يقينًا، لذلك ده استكمال متوافق مع الباليت وليس استرجاعًا حرفيًا للرسم الأصلي.</small>
+  <label class="ck"><input type="checkbox" id="cl" class="o" checked><span>سدّ الشقوق الدقيقة</span></label><label><span>عرض الشق px</span><input type="range" id="clr" class="o" min="1" max="3" value="1"><output></output></label><label><span>تداخل الطبقات %</span><input type="range" id="ov" class="o" min="0" max="6" step=".5" value="1.5"><output></output></label><small class="hint">يؤثر على محرك Cutout القديم فقط؛ في الوضع الموصى به يتم إصلاح الوصلة برقعة مفصل بيضوية محلية.</small><label><span>حجم الفرشاة</span><input type="range" id="brs" min="2" max="40" value="10"><output></output></label><small class="hint">ارسم على مناطق (شعر، إكسسوار، حزام…) مش عايز فيها ملء فراغات ولا نسخ تداخل. Shift = مسح.</small>
+ </div>
+</section>
+ </div>
+</aside>
+<section class="stage">
+ <div class="panes">
+  <article class="pane">
+   <div class="pane-head">
+    <h2>المحرر</h2>
+    <button id="badd" title="اضغط على الصورة واسحب لاتجاه العظمة">＋ عظمة</button><button id="bdel" class="s">حذف</button>
+    <button id="partBtn" class="s" title="اختار عظمة ثم اضغط على جزء لوني لربطه بها">ربط جزء</button>
+    <button id="brushBtn" class="s" title="ارسم مناطق مستثناة من الملء ونسخ التداخل">فرشاة تجاهل</button><button id="brushClr" class="s">مسح</button>
+    <span class="spacer"></span>
+    <label class="ck"><input type="checkbox" id="rg" class="o" checked><span>المناطق</span></label>
+    <label class="ck"><input type="checkbox" id="rgp" class="o"><span>الأجزاء اللونية</span></label>
+   </div>
+   <div class="canvas-box" id="edBox"><canvas id="ed"></canvas></div>
+   <div class="pane-foot"><small id="infStatus" class="info">مرّر على منطقة لمعرفة عظمتها · سحب أيسر = توسيع · سحب أيمن = تقليص · Shift+سحب = رسم حر · عجلة الماوس = حجم الفرشاة · Ctrl+Z = تراجع</small></div>
+  </article>
+  <article class="pane">
+   <div class="pane-head"><h2>المعاينة</h2><small>أجزاء صلبة بدون مطّ</small></div>
+   <div class="canvas-box" id="pvBox"><canvas id="pv"></canvas></div>
+  </article>
+ </div>
+ <div class="strip">
+  <div class="pane-head"><h2>الشيت</h2><small id="shInfo"></small><span class="spacer"></span><label class="ck"><input type="checkbox" id="stripToggle" checked><span>إظهار</span></label></div>
+  <div class="strip-box"><canvas id="sh"></canvas></div>
+ </div>
+</section>
 </main>
 <script type="module" src="./main.js"></script>
 </body>

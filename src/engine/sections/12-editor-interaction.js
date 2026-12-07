@@ -3,12 +3,20 @@
      *    Canvas overlays, bone handles, direct influence painting, and undo.
      * ============================================================================ */
     const ed = $('ed');
+    /* Fit the editor canvas to whatever room the stage gives it, so the whole asset is always visible. */
+    function editorScale(W, H) {
+        const box = ed.parentElement;
+        const bw = Math.max(160, box.clientWidth - 16), bh = Math.max(160, box.clientHeight - 16);
+        return Math.max(.25, Math.min(bw / W, bh / H));
+    }
     function drawEd() {
-        const W = spr.width, H = spr.height, es = Math.min(340 / W, 400 / H);
+        const W = spr.width, H = spr.height, es = editorScale(W, H);
+        const hr = Math.max(5, Math.min(10, es * .9)); // handle radius grows a little with zoom
         ed.width = Math.round(W * es);
         ed.height = Math.round(H * es);
         ed._es = es;
         const x = ed.getContext('2d');
+        x.imageSmoothingEnabled = !ch('px'); // crisp pixels when zoomed in on pixel art
         x.globalAlpha = .9;
         x.drawImage(spr, 0, 0, ed.width, ed.height);
         x.globalAlpha = 1;
@@ -141,11 +149,11 @@
             x.strokeStyle = '#000';
             x.lineWidth = 1;
             x.beginPath();
-            x.arc(b.h[0] * es, b.h[1] * es, 6, 0, 7);
+            x.arc(b.h[0] * es, b.h[1] * es, hr, 0, 7);
             x.fill();
             x.stroke();
-            x.fillRect(b.t[0] * es - 3, b.t[1] * es - 3, 6, 6);
-            x.strokeRect(b.t[0] * es - 3, b.t[1] * es - 3, 6, 6);
+            x.fillRect(b.t[0] * es - hr * .6, b.t[1] * es - hr * .6, hr * 1.2, hr * 1.2);
+            x.strokeRect(b.t[0] * es - hr * .6, b.t[1] * es - hr * .6, hr * 1.2, hr * 1.2);
         });
         // v5.2: facing arrow — shows the detected body orientation & facing direction.
         if (spr && orientation) {

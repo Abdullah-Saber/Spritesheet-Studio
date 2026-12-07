@@ -143,5 +143,8 @@
         const x = sh.getContext('2d');
         frames.forEach((f, i) => x.drawImage(f, (i % O.cols) * O.S, Math.floor(i / O.cols) * O.S));
         $('pv').width = $('pv').height = O.S;
+        // Large previews: crisp for pixel art, smooth otherwise.
+        $('pv').style.imageRendering = $('sh').style.imageRendering = O.pixel ? 'pixelated' : 'auto';
+        $('shInfo').textContent = `${sh.width}×${sh.height}px · ${O.n} فريم · ${O.S}px`;
         cur = 0;
     }

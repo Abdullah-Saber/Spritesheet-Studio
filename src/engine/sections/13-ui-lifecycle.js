@@ -33,3 +33,7 @@
         p.clearRect(0, 0, O.S, O.S);
         p.drawImage(frames[cur], 0, 0);
     }
+
+    // Re-fit the editor whenever the stage is resized (window, devtools, orientation change).
+    if (typeof ResizeObserver !== 'undefined')
+        new ResizeObserver(() => { dirtyEd = 1; }).observe($('edBox'));
