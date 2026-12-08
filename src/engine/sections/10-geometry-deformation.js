@@ -90,10 +90,11 @@
         }
     }
     /* ---------- weighted multi-bone skinning renderer (v1) ----------
-     * Uses the shared skinning helpers: weightedDeform applies the per-vertex
-     * multi-bone influence list against the posed bone-transform cache, and
-     * foldoverSeverity / stretchSeverity / mitigateFoldover detect and reduce
-     * triangle flips, collapses, and excessive stretching. Vertices outside
+     * Uses the shared skinning helpers. Every bone transform is built from the
+     * recursive hierarchy BEFORE any vertex is deformed (weightedDeform reads
+     * the cache directly, so it must be fully populated up front), then
+     * mitigateMeshFoldovers reduces triangle flips, collapses, and excessive
+     * stretching with iterative, order-independent passes. Vertices outside
      * the silhouette (out === 1) carry no influence and are skipped, so no
      * texture work happens outside the body. Rest-pose invariance holds: when
      * every contact angle is zero the transform cache collapses to identity
@@ -106,6 +107,10 @@
         }
         const M = [], contactAngles = solveContactConstraints(boneAngles(anim, t, o));
         const get = b => M[b] || (M[b] = mul(bones[b].p < 0 ? G : get(bones[b].p), rotAbout(contactAngles[b], bones[b].h)));
+        // Build every required bone transform before deforming vertices:
+        // weightedDeform reads the cache directly, so it must be fully populated
+        // up front (same recursive hierarchy walk the articulated renderer uses).
+        bones.forEach((_, b) => get(b));
         const n = mesh.vertices.length;
         const posed = new Array(n), base = new Array(n);
         for (let i = 0; i < n; i++) {
@@ -115,31 +120,10 @@
             posed[i] = tp(F, pd[0], pd[1]);
             base[i] = tp(F, q.x, q.y);
         }
-        // Iterative fold-over + stretch mitigation. Severity drives how far each
-        // unstable vertex is pulled back toward its rest pose; the loop converges
-        // because mitigation monotonically reduces the posed/rest gap.
-        for (let pass = 0; pass < 6; pass++) {
-            let worst = 0;
-            for (const tri of mesh.tris) {
-                const ia = tri[0], ib = tri[1], ic = tri[2];
-                if (mesh.vertices[ia].out && mesh.vertices[ib].out && mesh.vertices[ic].out) continue;
-                const a = posed[ia], b = posed[ib], c = posed[ic];
-                const ba = base[ia], bb = base[ib], bc = base[ic];
-                const ref = triangleArea(ba, bb, bc), now = triangleArea(a, b, c);
-                let sev = foldoverSeverity(ref, now);
-                const st = stretchSeverity([ba, bb, bc], [a, b, c]);
-                if (st > sev) sev = st;
-                if (sev > 0.02) {
-                    const k = Math.min(0.85, 0.4 + sev * 0.45);
-                    if (k > worst) worst = k;
-                    posed[ia] = mitigateFoldover(a, ba, k);
-                    posed[ib] = mitigateFoldover(b, bb, k);
-                    posed[ic] = mitigateFoldover(c, bc, k);
-                }
-            }
-            if (worst < 0.05)
-                break;
-        }
+        // Iterative, order-independent fold-over + stretch mitigation. All
+        // corrections in a pass are accumulated per vertex and averaged after
+        // the pass, so the result does not depend on triangle visit order.
+        mitigateMeshFoldovers(posed, base, mesh.tris, { isOutside: i => mesh.vertices[i].out });
         const tex = textureSpr || spr, expand = 0.35;
         for (const tri of mesh.tris) {
             const ia = tri[0], ib = tri[1], ic = tri[2];

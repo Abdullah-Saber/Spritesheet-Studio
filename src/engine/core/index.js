@@ -6,5 +6,5 @@ export {
     MAX_INFLUENCES, applyMat, triangleArea,
     normalizeWeights, packInfluences, weightedDeform,
     foldoverSeverity, stretchSeverity, mitigateFoldover,
-    computeInfluenceWeights
+    mitigateMeshFoldovers, computeInfluenceWeights
 } from './skinning.js';

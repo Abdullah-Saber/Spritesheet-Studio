@@ -141,6 +141,61 @@ export const mitigateFoldover = (posed, rest, k) => {
     return [posed[0] * (1 - k2) + rest[0] * k2, posed[1] * (1 - k2) + rest[1] * k2];
 };
 
+/** Iterative, order-independent mesh fold-over / stretch mitigation.
+ *  `posed` and `base` are arrays of [x,y] points indexed by vertex id (posed
+ *  is mutated in place); `tris` is an array of [ia, ib, ic] vertex triples.
+ *
+ *  All corrections in a pass are accumulated per vertex from the unmodified
+ *  pass input and applied as averaged vectors after the pass, so the result
+ *  does not depend on the order in which triangles are visited.
+ *
+ *  opts:
+ *    maxPasses   iterative stability passes (default 6)
+ *    trigger     minimum severity before a triangle contributes (default 0.02)
+ *    stopBelow   stop when the worst mitigation factor falls below this (default 0.05)
+ *    isOutside   optional (vertexId) => boolean; triangles whose three vertices
+ *                are all outside are skipped
+ *  Returns the number of passes that applied corrections. */
+export const mitigateMeshFoldovers = (posed, base, tris, opts = {}) => {
+    const maxPasses = opts.maxPasses ?? 6;
+    const trigger = opts.trigger ?? 0.02;
+    const stopBelow = opts.stopBelow ?? 0.05;
+    const isOutside = opts.isOutside;
+    const n = posed.length;
+    let applied = 0;
+    for (let pass = 0; pass < maxPasses; pass++) {
+        let worst = 0;
+        const corrX = new Float64Array(n), corrY = new Float64Array(n), hits = new Uint32Array(n);
+        for (const tri of tris) {
+            const ia = tri[0], ib = tri[1], ic = tri[2];
+            if (isOutside && isOutside(ia) && isOutside(ib) && isOutside(ic)) continue;
+            const a = posed[ia], b = posed[ib], c = posed[ic];
+            const ba = base[ia], bb = base[ib], bc = base[ic];
+            const ref = triangleArea(ba, bb, bc), now = triangleArea(a, b, c);
+            let sev = foldoverSeverity(ref, now);
+            const st = stretchSeverity([ba, bb, bc], [a, b, c]);
+            if (st > sev) sev = st;
+            if (sev > trigger) {
+                const k = Math.min(0.85, 0.4 + sev * 0.45);
+                if (k > worst) worst = k;
+                for (const id of tri) {
+                    const p = posed[id], r = base[id];
+                    corrX[id] += (r[0] - p[0]) * k;
+                    corrY[id] += (r[1] - p[1]) * k;
+                    hits[id]++;
+                }
+            }
+        }
+        if (worst < stopBelow)
+            break;
+        for (let i = 0; i < n; i++)
+            if (hits[i])
+                posed[i] = [posed[i][0] + corrX[i] / hits[i], posed[i][1] + corrY[i] / hits[i]];
+        applied++;
+    }
+    return applied;
+};
+
 /** Compute raw (unnormalized) bone weights for a point.
  *  `bones`   = array of { h:[x,y], t:[x,y], p:<parentIndex|neg>,
  *              autoHalfWidth:<px>, rw:<range> }.
@@ -169,10 +224,12 @@ export const computeInfluenceWeights = (px, py, bones, allowed, opts = {}) => {
         const half = Math.max(2, q.autoHalfWidth || 3);
         const dx = q.t[0] - q.h[0], dy = q.t[1] - q.h[1];
         const len2 = dx * dx + dy * dy || 1;
-        // Project the point onto the bone segment and clamp to [0,1] so the
-        // distance is measured to the segment, not the infinite line.
-        let t = ((px - q.h[0]) * dx + (py - q.h[1]) * dy) / len2;
-        t = Math.max(0, Math.min(1, t));
+        // Project the point onto the bone segment. The clamped projection gives
+        // the closest point on the segment; the raw (un-clamped) projection is
+        // kept separately for tip decay below, so a vertex lying beyond a bone
+        // endpoint is measured against the tip AND progressively de-weighted.
+        const tRaw = ((px - q.h[0]) * dx + (py - q.h[1]) * dy) / len2;
+        const t = Math.max(0, Math.min(1, tRaw));
         const perp = Math.hypot(px - q.h[0] - t * dx, py - q.h[1] - t * dy);
         const d = perp / half;
         const sigma = Math.max(0.28, jointBlend / Math.max(5, half));
@@ -180,9 +237,10 @@ export const computeInfluenceWeights = (px, py, bones, allowed, opts = {}) => {
         if (w <= 1e-8) continue;
         if (bi === owner) w *= ownerBoost;
         if (ownerBone && (q.p === owner || ownerBone.p === bi)) w *= connBoost;
-        // Decay influence past the bone tips so a vertex lying beyond a tail
-        // does not cling to a bone it only neighbours in projection.
-        w /= 1 + Math.max(0, -t) * 1.8 + Math.max(0, t - 1) * 1.8;
+        // Tip decay from the raw projection: a vertex beyond either endpoint
+        // receives progressively less weight instead of clinging to a segment
+        // it only neighbours in projection.
+        w /= 1 + Math.max(0, -tRaw) * 1.8 + Math.max(0, tRaw - 1) * 1.8;
         if (w > 0) out.push({ b: bi, w });
     }
     return out;

@@ -47,7 +47,7 @@ async function buildRuntime() {
     "import { col, hslToRgb } from './core/colors.js';",
     "import { mul, rotAbout, scaleAbout, ds } from './core/transforms.js';",
     "import { B } from './core/bones.js';",
-    "import { MAX_INFLUENCES, applyMat, triangleArea, normalizeWeights, packInfluences, weightedDeform, foldoverSeverity, stretchSeverity, mitigateFoldover, computeInfluenceWeights } from './core/skinning.js';"
+    "import { MAX_INFLUENCES, applyMat, triangleArea, normalizeWeights, packInfluences, weightedDeform, foldoverSeverity, stretchSeverity, mitigateFoldover, mitigateMeshFoldovers, computeInfluenceWeights } from './core/skinning.js';"
   ].join('\n');
 
   return `${imports}\n\n(() => {\n  'use strict';\n\n${sections.join('\n\n')}\n\n  requestAnimationFrame(loop);\n})();\n`;
