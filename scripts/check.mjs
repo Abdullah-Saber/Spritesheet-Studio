@@ -21,7 +21,7 @@ if (runtimeMarkers.some((value, index) => value !== index)) {
   throw new Error('Runtime sections are not in deterministic 00–17 order.');
 }
 
-const helpers = ['index.js', 'colors.js', 'transforms.js', 'bones.js', 'skinning.js'];
+const helpers = ['index.js', 'colors.js', 'transforms.js', 'bones.js', 'skinning.js', 'history.js'];
 for (const file of helpers) {
   const helperPath = path.join(root, 'src/engine/core', file);
   const source = await readFile(helperPath, 'utf8');
@@ -70,4 +70,4 @@ if (!singleFile.includes('Spritesheet Studio v5.9.1 — Single-file Test Build')
 if (!singleFile.includes("defineProperty(window, 'SpritesheetStudio'")) throw new Error('Diagnostics API missing from single-file build.');
 if (/<script[^>]+src=|<link[^>]+href="https?:/i.test(singleFile)) throw new Error('Single-file build unexpectedly references external assets.');
 
-console.log('Checks passed: 18 ordered engine sections, 5 ES modules, pure-helper unit checks, source/runtime syntax, modular build, and standalone build.');
+console.log('Checks passed: 18 ordered engine sections, 6 ES modules, pure-helper unit checks, source/runtime syntax, modular build, and standalone build.');

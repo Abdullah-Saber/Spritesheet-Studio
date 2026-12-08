@@ -170,6 +170,7 @@
             st('حمّل صورة الأول');
             return;
         }
+        historyBegin('Smart Auto-Rig');
         const k = v('ps');
         preset(k);
         const snapped = snapTips();
@@ -196,4 +197,5 @@
         const poseContacts = bones.filter(b => b.contactLock && b.contactAuto).length;
         $('rigReport').textContent = (k === 'human' ? `اكتمل Pose-Aware Auto-Rig — وضوح هندسي عام ${pct}%. تم حفظ Rest Pose وطول وزاوية كل عظمة، وتكييف حرية الحركة حسب الوضعية.${poseArms}${poseContacts ? ` تم اقتراح ${poseContacts} نقطة تلامس تلقائيًا (يد داخل الجذع/وضعية مطوية).` : ''} راجع نقاط الكوع والرسغ قبل اعتماد الحركة؛ التحليل هندسي وليس نموذج رؤية تشريحيًا مدرّبًا.` : `تم تطبيق ${k} preset مع حفظ Rest Pose وتكييف الحركة حسب نوع العظمة.`) + ` ${orientTxt}`;
         st('Smart Auto-Rig اكتمل — اتمدّت ' + snapped + ' عظمة لآخر الطرف. راجع المفاصل والأزواج.');
+        historyCommit();
     }
