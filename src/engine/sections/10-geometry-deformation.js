@@ -17,7 +17,7 @@
         return [a, b, c, d, e, f];
     }
     const triArea = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-    function renderMeshFrame(ctx, anim, t, S, o, F, G) {
+    function renderMeshFrameLegacy(ctx, anim, t, S, o, F, G) {
         if (!mesh || !mesh.vertices.length || !mesh.tris.length || !bones.length) {
             ctx.setTransform(...mul(F, G));
             ctx.drawImage(textureSpr || spr, 0, 0);
@@ -28,6 +28,12 @@
         const posed = new Array(mesh.vertices.length), base = new Array(mesh.vertices.length);
         for (let i = 0; i < mesh.vertices.length; i++) {
             const q = mesh.vertices[i];
+            // No-influence vertices (e.g. outside the silhouette) stay at rest.
+            if (!q.inf || !q.inf.length) {
+                posed[i] = tp(F, q.x, q.y);
+                base[i] = posed[i];
+                continue;
+            }
             let px = 0, py = 0;
             for (const inf of q.inf) {
                 const p = tp(get(inf.b), q.x, q.y);
@@ -41,7 +47,9 @@
         for (let pass = 0; pass < 4; pass++) {
             let changed = false;
             for (const tri of mesh.tris) {
-                const ia = tri[0], ib = tri[1], ic = tri[2], a = posed[ia], b = posed[ib], c = posed[ic], ba = base[ia], bb = base[ib], bc = base[ic];
+                const ia = tri[0], ib = tri[1], ic = tri[2];
+                if (mesh.vertices[ia].out && mesh.vertices[ib].out && mesh.vertices[ic].out) continue;
+                const a = posed[ia], b = posed[ib], c = posed[ic], ba = base[ia], bb = base[ib], bc = base[ic];
                 const ref = triArea(ba, bb, bc), now = triArea(a, b, c);
                 if (ref * now <= Math.abs(ref) * Math.abs(ref) * .025) {
                     for (const id of tri) {
@@ -57,6 +65,8 @@
         }
         const tex = textureSpr || spr, expand = 0.35;
         for (const tri of mesh.tris) {
+            const ia = tri[0], ib = tri[1], ic = tri[2];
+            if (mesh.vertices[ia].out && mesh.vertices[ib].out && mesh.vertices[ic].out) continue;
             const ids = tri, srcPts = ids.map(i => [mesh.vertices[i].x, mesh.vertices[i].y]), dstPts = ids.map(i => posed[i]);
             if (Math.abs(triArea(dstPts[0], dstPts[1], dstPts[2])) < .02)
                 continue;
@@ -66,6 +76,67 @@
             // Slightly expand the clip to avoid hairline seams between adjacent triangles.
             const cx = (dstPts[0][0] + dstPts[1][0] + dstPts[2][0]) / 3, cy = (dstPts[0][1] + dstPts[1][1] + dstPts[2][1]) / 3;
             const ex = dstPts.map(p => [p[0] + (p[0] - cx) * expand / Math.max(1, Math.hypot(p[0] - cx, p[1] - cy)), p[1] + (p[1] - cy) * expand / Math.max(1, Math.hypot(p[0] - cx, p[1] - cy))]);
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.beginPath();
+            ctx.moveTo(ex[0][0], ex[0][1]);
+            ctx.lineTo(ex[1][0], ex[1][1]);
+            ctx.lineTo(ex[2][0], ex[2][1]);
+            ctx.closePath();
+            ctx.clip();
+            ctx.setTransform(...mat);
+            ctx.drawImage(tex, 0, 0);
+            ctx.restore();
+        }
+    }
+    /* ---------- weighted multi-bone skinning renderer (v1) ----------
+     * Uses the shared skinning helpers. Every bone transform is built from the
+     * recursive hierarchy BEFORE any vertex is deformed (weightedDeform reads
+     * the cache directly, so it must be fully populated up front), then
+     * mitigateMeshFoldovers reduces triangle flips, collapses, and excessive
+     * stretching with iterative, order-independent passes. Vertices outside
+     * the silhouette (out === 1) carry no influence and are skipped, so no
+     * texture work happens outside the body. Rest-pose invariance holds: when
+     * every contact angle is zero the transform cache collapses to identity
+     * and weightedDeform returns each vertex's rest position. */
+    function renderMeshFrameWeighted(ctx, anim, t, S, o, F, G) {
+        if (!mesh || !mesh.vertices.length || !mesh.tris.length || !bones.length) {
+            ctx.setTransform(...mul(F, G));
+            ctx.drawImage(textureSpr || spr, 0, 0);
+            return;
+        }
+        const M = [], contactAngles = solveContactConstraints(boneAngles(anim, t, o));
+        const get = b => M[b] || (M[b] = mul(bones[b].p < 0 ? G : get(bones[b].p), rotAbout(contactAngles[b], bones[b].h)));
+        // Build every required bone transform before deforming vertices:
+        // weightedDeform reads the cache directly, so it must be fully populated
+        // up front (same recursive hierarchy walk the articulated renderer uses).
+        bones.forEach((_, b) => get(b));
+        const n = mesh.vertices.length;
+        const posed = new Array(n), base = new Array(n);
+        for (let i = 0; i < n; i++) {
+            const q = mesh.vertices[i];
+            // weightedDeform returns the rest point for empty influence lists.
+            const pd = weightedDeform(q.x, q.y, q.inf, M);
+            posed[i] = tp(F, pd[0], pd[1]);
+            base[i] = tp(F, q.x, q.y);
+        }
+        // Iterative, order-independent fold-over + stretch mitigation. All
+        // corrections in a pass are accumulated per vertex and averaged after
+        // the pass, so the result does not depend on triangle visit order.
+        mitigateMeshFoldovers(posed, base, mesh.tris, { isOutside: i => mesh.vertices[i].out });
+        const tex = textureSpr || spr, expand = 0.35;
+        for (const tri of mesh.tris) {
+            const ia = tri[0], ib = tri[1], ic = tri[2];
+            if (mesh.vertices[ia].out && mesh.vertices[ib].out && mesh.vertices[ic].out) continue;
+            const srcPts = [[mesh.vertices[ia].x, mesh.vertices[ia].y], [mesh.vertices[ib].x, mesh.vertices[ib].y], [mesh.vertices[ic].x, mesh.vertices[ic].y]];
+            const dstPts = [posed[ia], posed[ib], posed[ic]];
+            if (Math.abs(triangleArea(dstPts[0], dstPts[1], dstPts[2])) < .02)
+                continue;
+            const mat = affineFromTriangles(srcPts[0], srcPts[1], srcPts[2], dstPts[0], dstPts[1], dstPts[2]);
+            if (!mat)
+                continue;
+            const cx = (dstPts[0][0] + dstPts[1][0] + dstPts[2][0]) / 3, cy = (dstPts[0][1] + dstPts[1][1] + dstPts[2][1]) / 3;
+            const ex = dstPts.map(p => { const d = Math.max(1, Math.hypot(p[0] - cx, p[1] - cy)); return [p[0] + (p[0] - cx) * expand / d, p[1] + (p[1] - cy) * expand / d]; });
             ctx.save();
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.beginPath();

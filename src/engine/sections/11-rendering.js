@@ -107,7 +107,9 @@
             const G = o.mode === 'articulated' ? [1, 0, 0, 1, g.x * H, g.y * H] : mul([1, 0, 0, 1, g.x * H, g.y * H], scaleAbout(g.sx, g.sy, W / 2, H));
             const T = m => x.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
             if (o.mode === 'mesh')
-                renderMeshFrame(x, anim, t, S, o, F, G);
+                renderMeshFrameWeighted(x, anim, t, S, o, F, G);
+            else if (o.mode === 'mesh-legacy')
+                renderMeshFrameLegacy(x, anim, t, S, o, F, G);
             else if (o.mode === 'articulated')
                 renderArticulatedFrame(x, anim, t, S, o, F, G, g);
             else {

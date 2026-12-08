@@ -3,6 +3,10 @@
      *    Canvas overlays, bone handles, direct influence painting, and undo.
      * ============================================================================ */
     const ed = $('ed');
+    historyUi = { undo: $('undo'), redo: $('redo') };
+    historyUi.undo.onclick = () => historyUndo();
+    historyUi.redo.onclick = () => historyRedo();
+    updateHistoryUi();
     /* Fit the editor canvas to whatever room the stage gives it, so the whole asset is always visible. */
     function editorScale(W, H) {
         const box = ed.parentElement;
@@ -209,7 +213,7 @@
             manualInfluenceOwner.fill(-2);
         }
     }
-    function beginInfluenceUndo() { activeInfluenceUndo = new Map(); }
+    function beginInfluenceUndo() { activeInfluenceUndo = new Map(); historyBegin('influence stroke'); }
     function setManualInfluencePixel(i, target, owner) {
         if (!manualInfluence || i < 0 || i >= manualInfluence.length)
             return;
@@ -356,11 +360,8 @@
                 manualInfluenceOwner[i] = q[1];
             }
         }
-        else if (activeInfluenceUndo && activeInfluenceUndo.size) {
-            influenceUndoStack.push(activeInfluenceUndo);
-            if (influenceUndoStack.length > 24)
-                influenceUndoStack.shift();
-        }
+        else if (activeInfluenceUndo && activeInfluenceUndo.size)
+            historyCommit();
         const changed = commit && directEditChanged;
         activeInfluenceUndo = null;
         influencePaintDown = false;
@@ -374,6 +375,7 @@
             dirtyEd = 1;
             st('تم تعديل حدود المنطقة. Ctrl+Z للتراجع.');
         }
+        if (!commit || !changed) history.cancel();
         updateInfluenceStatus();
     }
     function updateInfluenceStatus() {
@@ -384,22 +386,6 @@
         const hover = influenceHoverPoint && lastLabels ? boneAtPoint(influenceHoverPoint) : -1;
         const hoverName = hover >= 0 && bones[hover] ? bones[hover].n : 'لا توجد منطقة تحت المؤشر';
         el.textContent = `العظمة المحددة: ${name} · تحت المؤشر: ${hoverName} · حجم الفرشاة: ${directBrushSize}px · زر أيسر: توسيع | زر أيمن: تقليص | Shift+سحب: تحديد حر | Ctrl+Z: تراجع`;
-    }
-    function undoInfluenceStroke() {
-        const last = influenceUndoStack.pop();
-        if (!last) {
-            st('مفيش تعديل سابق للتراجع');
-            return;
-        }
-        for (const [i, q] of last) {
-            manualInfluence[i] = q[0];
-            manualInfluenceOwner[i] = q[1];
-        }
-        dirtyRig = 1;
-        dirty = 1;
-        dirtyEd = 1;
-        updateInfluenceStatus();
-        st('تم التراجع عن آخر تعديل للحدود');
     }
     function cancelDirectEdit() { finishDirectEdit(false); dirtyEd = 1; }
     function bpaint(e) {
@@ -425,6 +411,7 @@
             return;
         const [px, py] = edp(e), es = ed._es, p = [px / es, py / es];
         if (add) {
+            historyBegin('add bone');
             add = false;
             ed.style.cursor = 'crosshair';
             let par = -1, bd = 1e9;
@@ -446,6 +433,7 @@
         // Existing endpoint dragging stays unchanged: joint handles have priority over region sculpting.
         const handle = (e.button === 0 && !e.shiftKey && !e.altKey) ? nearbyJointHandle(px, py, es) : null;
         if (handle) {
+            historyBegin('bone drag');
             sel = handle[0];
             drag = handle;
             ed.setPointerCapture(e.pointerId);
@@ -467,6 +455,7 @@
                     r = k;
                 }
             if (r >= 0) {
+                historyBegin('region assignment');
                 if (e.shiftKey)
                     regionOverride.delete(r);
                 else if (sel >= 0)
@@ -475,11 +464,12 @@
                     st('اختار عظمة الأول');
                     return;
                 }
-                dirtyRig = 1;
+                dirtyRig = 1; historyCommit();
             }
             return;
         }
         if (brush) {
+            historyBegin('ignore brush stroke');
             brushDown = true;
             ed.setPointerCapture(e.pointerId);
             bpaint(e);
@@ -559,6 +549,7 @@
         if (brushDown) {
             brushDown = false;
             dirtyRig = 1;
+            historyCommit();
             return;
         }
         if (!drag)
@@ -572,12 +563,14 @@
             b.contactPoint = b.t.slice();
         drag = null;
         dirtyRig = 1;
+        historyCommit();
     };
     ed.onpointercancel = () => { if (directEdit) {
         cancelDirectEdit();
         return;
     } if (brushDown) {
         brushDown = false;
+        history.cancel();
         dirtyRig = 1;
     } drag = null; };
     ed.onpointerleave = () => { if (!directEdit) {
@@ -595,11 +588,13 @@
         updateInfluenceStatus();
     }, { passive: false });
     document.addEventListener('keydown', e => {
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
-            if (influenceUndoStack.length) {
-                e.preventDefault();
-                undoInfluenceStroke();
-            }
+        const editingText = /^(input|textarea|select)$/.test(e.target?.tagName?.toLowerCase()) && e.target.type !== 'range';
+        if (!editingText && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+            e.preventDefault();
+            e.shiftKey ? historyRedo() : historyUndo();
+        }
+        if (!editingText && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+            e.preventDefault(); historyRedo();
         }
         if (e.key === 'Escape' && directEdit) {
             e.preventDefault();
@@ -692,7 +687,7 @@
         document.querySelectorAll('#pp input[type=range]').forEach(r => r.nextElementSibling.textContent = r.value);
         updateInfluenceStatus();
     }
-    const bind = (id, fn, rig) => $(id).addEventListener('input', () => { const b = bones[sel]; if (!b)
+    const bind = (id, fn, rig) => { const begin = () => { if (!history.transaction) historyBegin('bone property: ' + id); }; $(id).addEventListener('pointerdown', begin); $(id).addEventListener('focus', begin); $(id).addEventListener('input', () => { begin(); const b = bones[sel]; if (!b)
         return; fn(b, $(id).value); if (ch('pairMode') && pairMap.has(sel)) {
         const mate = bones[pairMap.get(sel)];
         if (id === 'bamp')
@@ -700,7 +695,7 @@
         if (id === 'brw')
             mate.rw = b.rw;
     } if (rig)
-        dirtyRig = 1; dirty = 1; dirtyEd = 1; uiList(); updateBoneInfluenceInfo(); document.querySelectorAll('#pp input[type=range]').forEach(r => r.nextElementSibling.textContent = r.value); });
+        dirtyRig = 1; dirty = 1; dirtyEd = 1; uiList(); updateBoneInfluenceInfo(); document.querySelectorAll('#pp input[type=range]').forEach(r => r.nextElementSibling.textContent = r.value); }); $(id).addEventListener('change', () => historyCommit()); };
     bind('bn', (b, x) => b.n = x);
     bind('bpar', (b, x) => b.p = +x, 1);
     bind('brole', (b, x) => { b.r = x; refreshBonePoseMetadata(b); }, 1);
@@ -718,7 +713,7 @@
         return; captureBoneRestPose(bones[sel]); refreshBonePoseMetadata(bones[sel]); uiProps(); dirtyRig = 1; dirty = 1; dirtyEd = 1; st('تم حفظ Rest Pose للعظمة المحددة. Shift+Click لحفظ كل العظام.'); };
     $('badd').onclick = () => { add = true; ed.style.cursor = 'copy'; st('اضغط على مكان المفصل واسحب لاتجاه العظمة'); };
     $('bdel').onclick = () => { if (sel < 0)
-        return; const d = sel; bones.forEach(b => { if (b.p === d)
+        return; historyBegin('delete bone'); const d = sel; bones.forEach(b => { if (b.p === d)
         b.p = bones[d].p; }); bones.splice(d, 1); bones.forEach(b => { if (b.p > d)
         b.p--; }); pairMap.clear(); regionOverride.forEach((b, r) => { if (b === d)
         regionOverride.delete(r);
@@ -733,18 +728,18 @@
                 manualInfluence[i] = -2;
                 manualInfluenceOwner[i] = -2;
             }
-            else if (manualInfluenceOwner[i] > d)
+        else if (manualInfluenceOwner[i] > d)
                 manualInfluenceOwner[i]--;
-        } influenceUndoStack = []; sel = -1; uiList(); uiProps(); dirtyRig = 1; };
-    $('pa').onclick = () => { if (spr) {
+        } influenceUndoStack = []; sel = -1; uiList(); uiProps(); dirtyRig = 1; historyCommit(); };
+    $('pa').onclick = () => { if (spr) { historyBegin('rig preset');
         preset(v('ps'));
         rigAnalysis = analyzeSilhouette();
         rigCenterX = rigAnalysis.centerX;
-        dirty = 1;
+        dirty = 1; historyCommit();
     } };
     $('autoRig').onclick = runSmartAutoRig;
     $('snapTips').onclick = () => { if (!spr)
-        return; const n = snapTips(); dirtyRig = 1; dirty = 1; dirtyEd = 1; st('اتمدّت ' + n + ' عظمة لآخر الطرف'); };
+        return; historyBegin('tip snap'); const n = snapTips(); dirtyRig = 1; dirty = 1; dirtyEd = 1; historyCommit(); st('اتمدّت ' + n + ' عظمة لآخر الطرف'); };
     $('partBtn').onclick = () => { partPick = !partPick; if (partPick) {
         brush = false;
         $('brushBtn').classList.add('s');
@@ -755,12 +750,12 @@
         partPick = false;
         $('partBtn').classList.add('s');
     } $('brushBtn').classList.toggle('s', !brush); ed.style.cursor = brush ? 'cell' : 'crosshair'; st(brush ? 'فرشاة التجاهل شغالة — ارسم على المناطق (Shift = مسح)' : 'فرشاة التجاهل اتقفلت'); };
-    $('brushClr').onclick = () => { if (ignoreMask)
-        ignoreMask.fill(0); ignoreAny = false; dirtyRig = 1; dirtyEd = 1; };
+    $('brushClr').onclick = () => { historyBegin('clear ignore brush'); if (ignoreMask)
+        ignoreMask.fill(0); ignoreAny = false; dirtyRig = 1; dirtyEd = 1; historyCommit(); };
     $('rebuildInfluence').onclick = () => { if (!spr)
-        return; calibrateRigInfluence(); dirtyRig = 1; dirty = 1; dirtyEd = 1; st('أعيد تحليل حدود ومدى تأثير العظام (جيوديسي متباين الخواص + حاجز مفصلي)...'); };
+        return; historyBegin('rebuild influence'); calibrateRigInfluence(); dirtyRig = 1; dirty = 1; dirtyEd = 1; historyCommit(); st('أعيد تحليل حدود ومدى تأثير العظام (جيوديسي متباين الخواص + حاجز مفصلي)...'); };
     $('autoPair').onclick = () => { if (!spr)
-        return; autoPairBones(); uiProps(); dirtyEd = 1; st('تم اقتراح الأزواج. راجع كل زوج قبل تفعيل Pair Mode.'); };
+        return; historyBegin('auto pair bones'); autoPairBones(); uiProps(); dirtyEd = 1; historyCommit(); st('تم اقتراح الأزواج. راجع كل زوج قبل تفعيل Pair Mode.'); };
     $('bpair').addEventListener('change', () => { if (sel < 0)
         return; const mate = +$('bpair').value; if ($('bpair').value === '') {
         const old = pairMap.get(sel);

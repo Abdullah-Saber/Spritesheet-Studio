@@ -41,7 +41,11 @@
     addEventListener('drop', e => { e.preventDefault(); dr.classList.remove('h'); loadFile(e.dataTransfer.files[0]); });
     addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/')); if (f)
         loadFile(f); });
-    document.querySelectorAll('.o').forEach(e => e.addEventListener('input', () => {
+    document.querySelectorAll('.o').forEach(e => {
+        const begin = () => { if (!history.transaction) historyBegin('setting: ' + e.id); };
+        e.addEventListener('pointerdown', begin);
+        e.addEventListener('focus', begin);
+        e.addEventListener('input', () => { begin();
         if (e.id === 'rm' || e.id === 'bgTol' || e.id === 'bgFringe' || e.id === 'bgFeather') {
             if (src) {
                 trim();
@@ -71,4 +75,6 @@
         }
         dirty = 1;
         dirtyEd = 1;
-    }));
+        });
+        e.addEventListener('change', () => historyCommit());
+    });

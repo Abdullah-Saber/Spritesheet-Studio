@@ -14,54 +14,57 @@
         if (ys[ys.length - 1] !== H - 1)
             ys.push(H - 1);
         const cols = xs.length, rows = ys.length, vertices = [], jointBlend = Math.max(3, H * (+v('jr') / 100) * .30);
+        const maxInf = MAX_INFLUENCES;
         for (let y = 0; y < rows; y++)
             for (let x = 0; x < cols; x++) {
-                const px = xs[x], py = ys[y], ix = Math.max(0, Math.min(W - 1, Math.round(px))), iy = Math.max(0, Math.min(H - 1, Math.round(py))), lab = (lastLabels && A[iy * W + ix] > 10) ? lastLabels[iy * W + ix] : -1;
+                const px = xs[x], py = ys[y], ix = Math.max(0, Math.min(W - 1, Math.round(px))), iy = Math.max(0, Math.min(H - 1, Math.round(py))), pix = iy * W + ix;
+                const inside = A[pix] > 10;
                 if (!nb) {
-                    vertices.push({ x: px, y: py, inf: [] });
+                    vertices.push({ x: px, y: py, inf: [], out: inside ? 0 : 1 });
                     continue;
                 }
-                let owner = lab;
-                if (owner < 0 || owner >= nb) {
+                // Manual influence edits take priority over automatic corridor ownership
+                // so painted corrections always win over generated weights.
+                const manual = manualInfluence ? manualInfluence[pix] : -2;
+                const lab = lastLabels ? lastLabels[pix] : -1;
+                let owner = (manual >= 0 && manual < nb) ? manual : ((lab >= 0 && lab < nb) ? lab : -1);
+                if (owner < 0) {
                     let bd = Infinity;
                     for (let b = 0; b < nb; b++) {
                         const q = bones[b], d = ds(px, py, q.h, q.t) / Math.max(2, q.autoHalfWidth || 3);
-                        if (d < bd) {
-                            bd = d;
-                            owner = b;
-                        }
+                        if (d < bd) { bd = d; owner = b; }
                     }
                 }
-                // A mesh vertex may blend only with its owner and a directly connected
-                // parent/child at their shared joint. It can never borrow weight from an
-                // unrelated arm, leg or torso just because its segment is Euclidean-near.
+                if (!inside) {
+                    // Outside the sprite silhouette: carry no influence so the deformer
+                    // leaves the vertex at its rest pose, and mark it so the renderer
+                    // skips fully-exterior triangles (no texture work outside the body).
+                    vertices.push({ x: px, y: py, inf: [], out: 1, owner });
+                    continue;
+                }
+                // Allowed bones: the owner plus hierarchy-connected neighbours whose
+                // shared joint lies within the joint-blend radius. Siblings (bones that
+                // share the owner's parent) may blend only at that parent's tail joint,
+                // so two legs meet smoothly at the pelvis or two arms at the clavicle
+                // without an arm ever borrowing weight from a leg. This connectivity
+                // gate is what prevents leakage across nearby but disconnected limbs.
                 const allowed = [owner];
-                for (let bi = 0; bi < nb; bi++)
-                    if (bi !== owner) {
-                        let joint = null;
-                        if (bones[bi].p === owner)
-                            joint = bones[bi].h;
-                        else if (bones[owner].p === bi)
-                            joint = bones[owner].h;
-                        if (joint && Math.hypot(px - joint[0], py - joint[1]) <= jointBlend + Math.max(2, (bones[bi].autoHalfWidth || 2) * .22))
-                            allowed.push(bi);
-                    }
-                const candidates = allowed.map(bi => { const q = bones[bi], dist = ds(px, py, q.h, q.t) / Math.max(2, q.autoHalfWidth || 3); return { b: bi, d: dist }; }).sort((a, b) => a.d - b.d);
-                let chosen = candidates.slice(0, 2), sum = 0;
-                for (const it of chosen) {
-                    const sigma = Math.max(.28, jointBlend / Math.max(5, bones[it.b].autoHalfWidth || 5));
-                    it.w = Math.exp(-.5 * (it.d / sigma) * (it.d / sigma));
-                    if (it.b === owner)
-                        it.w *= 2.8;
-                    sum += it.w;
+                for (let bi = 0; bi < nb; bi++) {
+                    if (bi === owner) continue;
+                    let joint = null;
+                    if (bones[bi].p === owner) joint = bones[bi].h;
+                    else if (bones[owner].p === bi) joint = bones[owner].h;
+                    else if (bones[owner].p >= 0 && bones[bi].p === bones[owner].p) joint = bones[bones[owner].p].t;
+                    if (!joint) continue;
+                    const jr = jointBlend + Math.max(2, (bones[bi].autoHalfWidth || 2) * .22);
+                    if (Math.hypot(px - joint[0], py - joint[1]) <= jr) allowed.push(bi);
                 }
-                if (sum < 1e-8) {
-                    chosen = [{ b: owner, w: 1 }];
-                    sum = 1;
-                }
-                for (const it of chosen)
-                    it.w /= sum;
-                vertices.push({ x: px, y: py, inf: chosen });
+                // Distance-to-segment falloff with owner + connectivity boosts, computed
+                // in the shared pure skinning module so the math is unit-tested.
+                const raw = computeInfluenceWeights(px, py, bones, allowed, { owner, jointBlend, ownerBoost: 2.8 });
+                let infs = packInfluences(raw, maxInf, 1e-4);
+                if (!infs.length && owner >= 0) infs = [{ b: owner, w: 1 }];
+                vertices.push({ x: px, y: py, inf: infs, out: 0, owner });
             }
         const tris = [];
         for (let y = 0; y < rows - 1; y++)
