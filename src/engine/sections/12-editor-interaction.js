@@ -587,9 +587,14 @@
         return;
     } if (brushDown) {
         brushDown = false;
-        history.cancel();
+        historyRollback();
         dirtyRig = 1;
-    } drag = null; };
+        return;
+    } if (drag) {
+        drag = null;
+        historyRollback();
+        return;
+    } history.cancel(); };
     ed.onpointerleave = () => { if (!directEdit) {
         influenceHoverPoint = null;
         dirtyEd = 1;
@@ -722,12 +727,14 @@
     bind('bMobility', (b, x) => b.mobility = x / 100);
     bind('bz', (b, x) => b.z = +x || 0);
     $('bContact').addEventListener('change', () => { const b = bones[sel]; if (!b)
-        return; b.contactLock = $('bContact').checked; b.contactManual = true; b.contactAuto = false; b.contactPoint = b.t.slice(); dirty = 1; dirtyEd = 1; uiProps(); st(b.contactLock ? 'تم تثبيت نقطة نهاية العظمة الحالية' : 'تم إلغاء تثبيت نقطة النهاية'); });
+        return; if (!history.transaction) historyBegin('contact lock'); b.contactLock = $('bContact').checked; b.contactManual = true; b.contactAuto = false; b.contactPoint = b.t.slice(); dirty = 1; dirtyEd = 1; uiProps(); historyCommit(); st(b.contactLock ? 'تم تثبيت نقطة نهاية العظمة الحالية' : 'تم إلغاء تثبيت نقطة النهاية'); });
     $('captureRestPose').onclick = e => { if (e.shiftKey) {
+        historyBegin('capture all rest poses');
         captureAllRestPoses();
+        historyCommit();
         return;
     } if (sel < 0 || !bones[sel])
-        return; captureBoneRestPose(bones[sel]); refreshBonePoseMetadata(bones[sel]); uiProps(); dirtyRig = 1; dirty = 1; dirtyEd = 1; st('تم حفظ Rest Pose للعظمة المحددة. Shift+Click لحفظ كل العظام.'); };
+        return; historyBegin('capture rest pose'); captureBoneRestPose(bones[sel]); refreshBonePoseMetadata(bones[sel]); uiProps(); dirtyRig = 1; dirty = 1; dirtyEd = 1; historyCommit(); st('تم حفظ Rest Pose للعظمة المحددة. Shift+Click لحفظ كل العظام.'); };
     $('badd').onclick = () => { add = true; ed.style.cursor = 'copy'; st('اضغط على مكان المفصل واسحب لاتجاه العظمة'); };
     $('bdel').onclick = () => { if (sel < 0)
         return; historyBegin('delete bone'); const d = sel; bones.forEach(b => { if (b.p === d)
@@ -762,7 +769,7 @@
         $('brushBtn').classList.add('s');
     } $('partBtn').classList.toggle('s', !partPick); ed.style.cursor = partPick ? 'pointer' : 'crosshair'; st(partPick ? 'اختار عظمة من القايمة، بعدين اضغط على جزء من الصورة (Shift = إلغاء)' : 'اتقفل ربط الأجزاء'); };
     $('bfree').addEventListener('change', () => { const b = bones[sel]; if (!b)
-        return; b.free = $('bfree').checked; dirtyRig = 1; dirty = 1; });
+        return; if (!history.transaction) historyBegin('free bone'); b.free = $('bfree').checked; dirtyRig = 1; dirty = 1; historyCommit(); });
     $('brushBtn').onclick = () => { brush = !brush; if (brush) {
         partPick = false;
         $('partBtn').classList.add('s');
@@ -775,10 +782,11 @@
         return; historyBegin('auto pair bones'); autoPairBones(); uiProps(); dirtyEd = 1; historyCommit(); st('تم اقتراح الأزواج. راجع كل زوج قبل تفعيل Pair Mode.'); };
     $('bpair').addEventListener('change', () => { if (sel < 0)
         return; const mate = +$('bpair').value; if ($('bpair').value === '') {
+        if (!history.transaction) historyBegin('bone pair');
         const old = pairMap.get(sel);
         pairMap.delete(sel);
         if (old !== undefined)
             pairMap.delete(old);
     }
     else
-        setPair(sel, mate); uiProps(); dirtyEd = 1; });
+        if (!history.transaction) historyBegin('bone pair'), setPair(sel, mate); uiProps(); dirtyEd = 1; historyCommit(); });

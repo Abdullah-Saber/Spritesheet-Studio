@@ -21,7 +21,7 @@ if (runtimeMarkers.some((value, index) => value !== index)) {
   throw new Error('Runtime sections are not in deterministic 00–17 order.');
 }
 
-const helpers = ['index.js', 'colors.js', 'transforms.js', 'bones.js', 'skinning.js', 'history.js', 'pose.js'];
+const helpers = ['index.js', 'colors.js', 'transforms.js', 'bones.js', 'skinning.js', 'history.js', 'pose.js', 'image-processing.js'];
 for (const file of helpers) {
   const helperPath = path.join(root, 'src/engine/core', file);
   const source = await readFile(helperPath, 'utf8');
@@ -54,6 +54,9 @@ const rest = core.weightedDeform(10, 20, [{ b: 0, w: 1 }], { 0: [1, 0, 0, 1, 0, 
 assert.deepEqual(rest, [10, 20]);
 assert.ok(core.foldoverSeverity(10, -10) > 0.5);
 assert.equal(core.foldoverSeverity(10, 10), 0);
+assert.equal(core.hasOpaquePerimeter(new Uint8Array([0, 0, 0, 255]), 2, 2), true);
+assert.equal(core.hasOpaquePerimeter(new Uint8Array(4), 2, 2), false);
+assert.deepEqual(core.validCardinalNeighbors(0, 2, 2), [1, 2]);
 const field = core.buildInfluenceField([{ x: 4, y: 0, inside: true, owner: 0, manual: -2, allowed: [0, 1] }, { x: 0, y: 0, inside: false, owner: 0, manual: -2, allowed: [0] }], [{ h: [0, 0], t: [10, 0], autoHalfWidth: 4, p: -1 }, { h: [10, 0], t: [20, 0], autoHalfWidth: 4, p: 0 }]);
 assert.equal(field.vertices[1].length, 0);
 assert.ok(Math.abs(field.vertices[0].reduce((s, it) => s + it.w, 0) - 1) < 1e-9);

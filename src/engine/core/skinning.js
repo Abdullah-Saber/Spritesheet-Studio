@@ -258,7 +258,7 @@ export const buildInfluenceField = (points, bones, opts = {}) => {
     for (const p of points) {
         let inf = [];
         const owner = Number.isInteger(p.owner) ? p.owner : -1;
-        if (p.inside) {
+        if (p.inside && p.manual !== -1) {
             if (Number.isInteger(p.manual) && p.manual >= 0 && p.manual < bones.length)
                 inf = [{ b: p.manual, w: 1 }];
             else {

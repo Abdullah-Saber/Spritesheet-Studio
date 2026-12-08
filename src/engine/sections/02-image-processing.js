@@ -10,7 +10,9 @@
         x.drawImage(src, 0, 0);
         const im = x.getImageData(0, 0, c.width, c.height), d = im.data;
         /* v5.3.1: validated background removal (see engine header below). */
-        if (ch('rm') && d[3] > 200)
+        const alpha = new Uint8Array(c.width * c.height);
+        for (let i = 0; i < alpha.length; i++) alpha[i] = d[i * 4 + 3];
+        if (ch('rm') && hasOpaquePerimeter(alpha, c.width, c.height, 10))
             smartRemoveBackground(d, c.width, c.height, +v('bgTol') > 0 ? 2 + (+v('bgTol')) * 0.4 : 0);
         else
             bgStats = null;
@@ -325,20 +327,17 @@
                 const i = y * W + x;
                 if (d[i * 4 + 3] <= 10 || isBG[i])
                     continue;
-                const nbg = [x === 0 || isBG[i - 1], x === W - 1 || isBG[i + 1], y === 0 || isBG[i - W], y === H - 1 || isBG[i + W]];
-                if (!(nbg[0] || nbg[1] || nbg[2] || nbg[3]))
+                const nbg = validCardinalNeighbors(i, W, H).some(j => isBG[j]);
+                if (!nbg)
                     continue;
                 let br = 0, bg = 0, bb = 0, bn = 0;
-                const acc = (j, edge) => { if (edge || isBG[j]) {
+                const acc = j => { if (j >= 0 && j < W * H && isBG[j]) {
                     br += d[j * 4];
                     bg += d[j * 4 + 1];
                     bb += d[j * 4 + 2];
                     bn++;
                 } };
-                acc(i - 1, x === 0);
-                acc(i + 1, x === W - 1);
-                acc(i - W, y === 0);
-                acc(i + W, y === H - 1);
+                for (const j of validCardinalNeighbors(i, W, H)) acc(j);
                 if (!bn)
                     continue;
                 br /= bn;

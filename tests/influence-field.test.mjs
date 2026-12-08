@@ -28,4 +28,8 @@ const overlap = buildInfluenceField([
 ], bones, { jointBlend: 12, ownerBoost: 1 });
 assert.ok(overlap.vertices[0].length > 1, 'joint should produce multiple influences');
 assert.ok(overlap.stats.multiInfluenceVertices === 1);
+const explicitNone = buildInfluenceField([
+  { x: 4, y: 0, inside: true, owner: 0, manual: -1, allowed: [0, 1] }
+], bones);
+assert.deepEqual(explicitNone.vertices[0], [], 'explicit -1 remains unassigned');
 console.log('Influence field tests passed: normalization, manual precedence, isolation, outside gating, determinism, joint overlap.');

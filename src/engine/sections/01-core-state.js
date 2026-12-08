@@ -40,6 +40,7 @@
     }
     function historyBegin(label) { return history.begin(label, historySnapshot()); }
     function historyCommit() { const changed = history.commit(historySnapshot()); updateHistoryUi(); return changed; }
+    function historyRollback() { const snapshot = history.rollback(); if (snapshot) restoreHistorySnapshot(snapshot); updateHistoryUi(); return !!snapshot; }
     function historyUndo() { const snapshot = history.undo(); if (snapshot) restoreHistorySnapshot(snapshot); updateHistoryUi(); return !!snapshot; }
     function historyRedo() { const snapshot = history.redo(); if (snapshot) restoreHistorySnapshot(snapshot); updateHistoryUi(); return !!snapshot; }
     function updateHistoryUi() {

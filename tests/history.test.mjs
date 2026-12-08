@@ -34,4 +34,15 @@ grouped.commit(points);
 assert.equal(grouped.undoStack.length, 1);
 assert.deepEqual(grouped.undo(), [0]);
 
+const cancelled = new HistoryManager({ clone: cloneHistoryValue });
+let cancelledState = { x: 1, points: new Float32Array([2, 3]) };
+cancelled.begin('cancelled drag', cancelledState);
+cancelledState.x = 9;
+cancelledState.points[0] = 8;
+const restored = cancelled.rollback();
+assert.equal(restored.x, 1, 'rollback restores the pre-interaction scalar');
+assert.deepEqual([...restored.points], [2, 3], 'rollback restores typed arrays');
+assert.equal(cancelled.undoStack.length, 0);
+assert.equal(cancelled.transaction, null);
+
 console.log('History tests passed: cloning, undo/redo, redo invalidation, empty handling, grouping, and limit cleanup.');

@@ -28,20 +28,20 @@
                 // so painted corrections always win over generated weights.
                 const manual = manualInfluence ? manualInfluence[pix] : -2;
                 const lab = lastLabels ? lastLabels[pix] : -1;
-                let owner = (manual >= 0 && manual < nb) ? manual : ((lab >= 0 && lab < nb) ? lab : -1);
-                if (owner < 0) {
+                let owner = manual === -1 ? -1 : ((manual >= 0 && manual < nb) ? manual : ((lab >= 0 && lab < nb) ? lab : -1));
+                if (owner < 0 && manual !== -1) {
                     let bd = Infinity;
                     for (let b = 0; b < nb; b++) {
                         const q = bones[b], d = ds(px, py, q.h, q.t) / Math.max(2, q.autoHalfWidth || 3);
                         if (d < bd) { bd = d; owner = b; }
                     }
                 }
-                if (!inside) {
+                if (!inside || manual === -1) {
                     // Outside the sprite silhouette: carry no influence so the deformer
                     // leaves the vertex at its rest pose, and mark it so the renderer
                     // skips fully-exterior triangles (no texture work outside the body).
-                    vertices.push({ x: px, y: py, inf: [], out: 1, owner });
-                    fieldPoints.push({ x: px, y: py, inside: false, owner, manual: -2, allowed: [] });
+                    vertices.push({ x: px, y: py, inf: [], out: inside ? 0 : 1, owner });
+                    fieldPoints.push({ x: px, y: py, inside: false, owner, manual, allowed: [] });
                     continue;
                 }
                 // Allowed bones: the owner plus hierarchy-connected neighbours whose

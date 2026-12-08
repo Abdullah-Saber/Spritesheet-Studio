@@ -30,6 +30,13 @@ export class HistoryManager {
     this.transaction = null;
   }
 
+  rollback() {
+    if (!this.transaction) return null;
+    const snapshot = this.clone(this.transaction.before);
+    this.transaction = null;
+    return snapshot;
+  }
+
   clear() {
     this.undoStack.length = 0;
     this.redoStack.length = 0;
