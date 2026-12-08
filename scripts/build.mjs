@@ -48,6 +48,7 @@ async function buildRuntime() {
     "import { mul, rotAbout, scaleAbout, ds } from './core/transforms.js';",
     "import { B } from './core/bones.js';",
     "import { HistoryManager, cloneHistoryValue } from './core/history.js';",
+    "import { classifySourcePose, SOURCE_POSE_LABELS } from './core/pose.js';",
     "import { MAX_INFLUENCES, applyMat, triangleArea, normalizeWeights, packInfluences, weightedDeform, foldoverSeverity, stretchSeverity, mitigateFoldover, mitigateMeshFoldovers, computeInfluenceWeights } from './core/skinning.js';"
   ].join('\n');
 
@@ -55,14 +56,15 @@ async function buildRuntime() {
 }
 
 async function buildSingleFile() {
-  const [colors, transforms, bones, skinning, history] = await Promise.all([
+  const [colors, transforms, bones, skinning, history, pose] = await Promise.all([
     read('engine/core/colors.js'),
     read('engine/core/transforms.js'),
     read('engine/core/bones.js'),
     read('engine/core/skinning.js'),
-    read('engine/core/history.js')
+    read('engine/core/history.js'),
+    read('engine/core/pose.js')
   ]);
-  const coreCode = [colors, transforms, bones, skinning, history]
+  const coreCode = [colors, transforms, bones, skinning, history, pose]
     .map(source => source.replace(/^export\s+/gm, ''))
     .join('\n');
   const chunks = [];
@@ -89,7 +91,7 @@ async function build() {
   await write('main.js', await read('main.js'));
   await write('engine/runtime.js', await buildRuntime());
 
-  for (const file of ['index.js', 'colors.js', 'transforms.js', 'bones.js', 'skinning.js', 'history.js']) {
+  for (const file of ['index.js', 'colors.js', 'transforms.js', 'bones.js', 'skinning.js', 'history.js', 'pose.js']) {
     await write(`engine/core/${file}`, await read(`engine/core/${file}`));
   }
   for (const file of ['tokens.css', 'base.css', 'components.css']) {

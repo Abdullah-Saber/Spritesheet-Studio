@@ -16,6 +16,7 @@
                 selectedBone: sel,
                 animation: O.anim || v('anim'),
                 orientation: debugState.orientation ? { ...debugState.orientation } : { ...orientation },
+                sourcePose: debugState.sourcePose ? { ...debugState.sourcePose } : { ...sourcePose },
                 rig: debugState.rig ? {
                     width: debugState.rig.width,
                     height: debugState.rig.height,

@@ -56,7 +56,7 @@
         }
         if (e.id === 'ov' || e.id === 'mc' || e.id === 'soft' || e.id === 'jr' || e.id === 'mode' || e.id === 'ui' || e.id === 'uiRange' || e.id === 'strictRig' || e.id === 'colGuard' || e.id === 'ovlFix' || e.id === 'thinFix')
             dirtyRig = 1;
-        if (e.id === 'orient' && src) {
+        if ((e.id === 'orient' || e.id === 'facing' || e.id === 'pose') && src) {
             orientLock = 1;
             rigAnalysis = analyzeSilhouette();
             rigCenterX = rigAnalysis.centerX;

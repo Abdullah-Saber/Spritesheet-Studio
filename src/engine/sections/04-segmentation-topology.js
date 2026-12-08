@@ -183,7 +183,9 @@
            analyse the TRANSPOSED silhouette — the "spine" becomes the vertical axis —
            and transpose every landmark back, so joints follow the actual anatomy. */
         const chosen = v('orient') || 'auto';
-        orientation = (chosen === 'auto') ? detectOrientation(rows, W, H, bounds) : { mode: chosen, facing: orientation.facing || 1, symmetry: orientation.symmetry || 0, confidence: 1, reasons: ['مثبّت يدويًا'] };
+        orientation = (chosen === 'auto') ? detectOrientation(rows, W, H, bounds) : { mode: chosen, facing: orientation.facing || 1, symmetry: orientation.symmetry || 0, confidence: chosen === 'unknown' ? .2 : 1, reasons: ['مثبّت يدويًا'] };
+        const facingChoice = v('facing') || 'auto';
+        if (facingChoice !== 'auto') orientation.facing = facingChoice === 'right' ? 1 : -1;
         if (chosen !== 'auto' && chosen !== orientation.mode && ['front', 'side', 'horizontal'].includes(chosen)) {
             // Re-derive facing/symmetry signals for the manually chosen mode.
             const det = detectOrientation(rows, W, H, bounds);
@@ -191,8 +193,13 @@
             orientation.symmetry = det.symmetry;
         }
         updateOrientBox();
-        if (orientation.mode === 'horizontal')
-            return analyzeHorizontal(rows, W, H, bounds);
+        if (orientation.mode === 'horizontal') {
+            const horizontal = analyzeHorizontal(rows, W, H, bounds);
+            sourcePose = v('pose') !== 'auto' ? { type: v('pose'), confidence: 1, metrics: { manual: true } } : { type: 'custom', confidence: .3, metrics: { note: 'horizontal source pose is not humanoid-classified' } };
+            horizontal.sourcePose = sourcePose;
+            updateOrientBox();
+            return horizontal;
+        }
         const midRows = rows.slice(Math.floor(H * .28), Math.max(Math.floor(H * .3), Math.floor(H * .62))).filter(r => r.count > 0 && r.right - r.left > W * .18);
         const centers = midRows.map(r => r.center).sort((a, b) => a - b);
         const cx = centers.length ? centers[Math.floor(centers.length / 2)] : (minX + maxX) / 2;
@@ -344,11 +351,24 @@
             return e[1] >= h[1] - 1 ? e : h.slice();
         };
         const head = [headX, minY];
-        const armPoseL = tracePoseArm(shoulderL, -1, cx, torsoLeft, torsoRight, hipY, headBottom, bounds);
-        const armPoseR = tracePoseArm(shoulderR, 1, cx, torsoLeft, torsoRight, hipY, headBottom, bounds);
-        const armEndL = armPoseL ? armPoseL.end : tipOf(handL, shoulderL), armEndR = armPoseR ? armPoseR.end : tipOf(handR, shoulderR);
+        let armPoseL = tracePoseArm(shoulderL, -1, cx, torsoLeft, torsoRight, hipY, headBottom, bounds);
+        let armPoseR = tracePoseArm(shoulderR, 1, cx, torsoLeft, torsoRight, hipY, headBottom, bounds);
+        // A profile is a projection: two screen-separated arm endpoints are not
+        // evidence of two visible arms. Keep only the facing-side trace and leave
+        // the occluded side at its shoulder instead of fabricating a wrist/elbow.
+        if (orientation.mode === 'side') {
+            if (orientation.facing >= 0) armPoseL = null;
+            else armPoseR = null;
+        }
+        const armEndL = armPoseL ? armPoseL.end : (orientation.mode === 'side' ? shoulderL.slice() : tipOf(handL, shoulderL)), armEndR = armPoseR ? armPoseR.end : (orientation.mode === 'side' ? shoulderR.slice() : tipOf(handR, shoulderR));
         const confidence = Math.max(0, Math.min(1, .15 + (midRows.length > H * .08 ? .25 : .08) + (hasHipSplit ? .35 : 0) + (headRows.length > H * .08 ? .2 : .05) + (total / (W * H) < .85 ? .05 : 0)));
-        return { centerX: cx, hipC, neck, head, shL: shoulderL, shR: shoulderR, hdL: armEndL, hdR: armEndR, elL: armPoseL?.elbow || null, elR: armPoseR?.elbow || null, armPoseL, armPoseR, hpL, hpR, knL, knR, ftL, ftR, confidence, bounds: { minX, minY, maxX, maxY }, orientation: { ...orientation }, sideArmStrips: { left: armStripL, right: armStripR } };
+        const bodyH = Math.max(1, maxY - minY), armMetrics = [armPoseL, armPoseR].map((arm, i) => arm ? { shoulderX: i ? shoulderR[0] : shoulderL[0], shoulderY: i ? shoulderR[1] : shoulderL[1], endX: arm.end[0], endY: arm.end[1] } : null);
+        const legBend = Math.max(Math.abs(knL[0] - hpL[0]), Math.abs(knR[0] - hpR[0])) / bodyH;
+        const autoPose = classifySourcePose({ arms: armMetrics, bodyH, hipY, expectedHipY: minY + bodyH * .58, legBend });
+        sourcePose = v('pose') !== 'auto' ? { type: v('pose'), confidence: 1, metrics: { manual: true, detected: autoPose } } : autoPose;
+        const result = { centerX: cx, hipC, neck, head, shL: shoulderL, shR: shoulderR, hdL: armEndL, hdR: armEndR, elL: armPoseL?.elbow || null, elR: armPoseR?.elbow || null, armPoseL, armPoseR, hpL, hpR, knL, knR, ftL, ftR, confidence, sourcePose, bounds: { minX, minY, maxX, maxY }, orientation: { ...orientation }, sideArmStrips: { left: armStripL, right: armStripR } };
+        updateOrientBox();
+        return result;
     }
     /* --------------------------------------------------------------------------
      * 04.1 · POSE-AWARE ARM TRACE
@@ -488,8 +508,12 @@
         rigAnalysis = j;
         rigCenterX = j.centerX;
         const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-        j.elL = j.armPoseL?.elbow || lerp(j.shL, j.hdL, .48);
-        j.elR = j.armPoseR?.elbow || lerp(j.shR, j.hdR, .48);
+        // Only synthesize a midpoint elbow when the source evidence is strong.
+        // For an occluded/profile or ambiguous limb, a shoulder anchor is safer
+        // than a confident-looking anatomical joint in empty space.
+        const poseEvidence = sourcePose && sourcePose.type !== 'custom' && sourcePose.confidence >= .5;
+        j.elL = j.armPoseL?.elbow || (poseEvidence ? lerp(j.shL, j.hdL, .48) : j.shL.slice());
+        j.elR = j.armPoseR?.elbow || (poseEvidence ? lerp(j.shR, j.hdR, .48) : j.shR.slice());
         // Keep the compact pose metrics for JSON/debugging; the full traced pixel path is temporary.
         if (j.armPoseL)
             delete j.armPoseL.path;
