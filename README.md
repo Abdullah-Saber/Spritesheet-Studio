@@ -80,7 +80,8 @@ scripts/
 └── dev.mjs
 tests/
 ├── smoke_test.py
-└── skinning.test.mjs
+├── skinning.test.mjs
+└── history.test.mjs
 ```
 
 ## Runtime architecture
