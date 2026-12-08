@@ -9,7 +9,7 @@
     "build:single": "node scripts/build.mjs --single",
     "dev": "node scripts/dev.mjs",
     "check": "node scripts/check.mjs",
-    "test": "node scripts/check.mjs && node tests/skinning.test.mjs && node tests/history.test.mjs && node tests/pose.test.mjs",
+    "test": "node scripts/check.mjs && node tests/skinning.test.mjs && node tests/influence-field.test.mjs && node tests/history.test.mjs && node tests/pose.test.mjs",
     "test:browser": "python tests/smoke_test.py"
   },
   "engines": {

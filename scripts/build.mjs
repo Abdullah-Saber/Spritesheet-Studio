@@ -49,7 +49,7 @@ async function buildRuntime() {
     "import { B } from './core/bones.js';",
     "import { HistoryManager, cloneHistoryValue } from './core/history.js';",
     "import { classifySourcePose, SOURCE_POSE_LABELS } from './core/pose.js';",
-    "import { MAX_INFLUENCES, applyMat, triangleArea, normalizeWeights, packInfluences, weightedDeform, foldoverSeverity, stretchSeverity, mitigateFoldover, mitigateMeshFoldovers, computeInfluenceWeights } from './core/skinning.js';"
+    "import { MAX_INFLUENCES, applyMat, triangleArea, normalizeWeights, packInfluences, weightedDeform, foldoverSeverity, stretchSeverity, mitigateFoldover, mitigateMeshFoldovers, computeInfluenceWeights, buildInfluenceField } from './core/skinning.js';"
   ].join('\n');
 
   return `${imports}\n\n(() => {\n  'use strict';\n\n${sections.join('\n\n')}\n\n  requestAnimationFrame(loop);\n})();\n`;

@@ -54,6 +54,9 @@ const rest = core.weightedDeform(10, 20, [{ b: 0, w: 1 }], { 0: [1, 0, 0, 1, 0, 
 assert.deepEqual(rest, [10, 20]);
 assert.ok(core.foldoverSeverity(10, -10) > 0.5);
 assert.equal(core.foldoverSeverity(10, 10), 0);
+const field = core.buildInfluenceField([{ x: 4, y: 0, inside: true, owner: 0, manual: -2, allowed: [0, 1] }, { x: 0, y: 0, inside: false, owner: 0, manual: -2, allowed: [0] }], [{ h: [0, 0], t: [10, 0], autoHalfWidth: 4, p: -1 }, { h: [10, 0], t: [20, 0], autoHalfWidth: 4, p: 0 }]);
+assert.equal(field.vertices[1].length, 0);
+assert.ok(Math.abs(field.vertices[0].reduce((s, it) => s + it.w, 0) - 1) < 1e-9);
 
 const build = spawnSync(process.execPath, [path.join(root, 'scripts/build.mjs'), '--single'], {
   cwd: root,
