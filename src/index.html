@@ -88,7 +88,9 @@
  </div>
  <div class="group">
   <h3>المنظور</h3>
-  <label><span>المنظور</span><select id="orient" class="o"><option value="auto" selected>تلقائي (كشف من الصورة)</option><option value="front">أمامي — واقف بوجهك</option><option value="side">جانبي — بروفايل</option><option value="horizontal">أفقي — واقع بالعرض</option></select></label>
+  <label><span>المنظور</span><select id="orient" class="o"><option value="auto" selected>تلقائي (كشف من الصورة)</option><option value="front">أمامي — واقف بوجهك</option><option value="side">جانبي — بروفايل</option><option value="threequarter">ثلاثة أرباع — override يدوي</option><option value="horizontal">أفقي — واقع بالعرض</option><option value="unknown">غير واضح — fallback محافظ</option></select></label>
+  <label><span>اتجاه الوجه</span><select id="facing" class="o"><option value="auto" selected>تلقائي</option><option value="left">لليسار</option><option value="right">لليمين</option></select></label>
+  <label><span>وضعية الصورة</span><select id="pose" class="o"><option value="auto" selected>تلقائي (تحليل الوضعية)</option><option value="t">T-Pose</option><option value="a">A-Pose</option><option value="neutral">ذراعان لأسفل / Neutral</option><option value="crouched">Crouched</option><option value="custom">Custom / غير معروف</option></select></label>
   <small class="hint">الكشف التلقائي بيقيس عرض الجسم مقابل ارتفاعه، وعدد الرجلين اللي بيتشوفوا، ومقارنة عرض الكتف بالورك، فيقرر الجسم واقف قدامك (front)، ولا بروفايل جانبي (side)، ولا واقع أفقيًا زي السمكة والطيور (horizontal). ممكن تتجاوز قراره من هنا.</small>
   <div id="orientBox" class="info" style="display:none"></div>
  </div>
@@ -128,6 +130,7 @@
     <span class="spacer"></span>
     <label class="ck"><input type="checkbox" id="rg" class="o" checked><span>المناطق</span></label>
     <label class="ck"><input type="checkbox" id="rgp" class="o"><span>الأجزاء اللونية</span></label>
+    <label class="ck" title="يوضح قوة تأثير العظمة المختارة على شبكة الـ Mesh"><input type="checkbox" id="infHeat" class="o"><span>خريطة التأثير</span></label>
    </div>
    <div class="canvas-box" id="edBox"><canvas id="ed"></canvas></div>
    <div class="pane-foot"><small id="infStatus" class="info">مرّر على منطقة لمعرفة عظمتها · سحب أيسر = توسيع · سحب أيمن = تقليص · Shift+سحب = رسم حر · عجلة الماوس = حجم الفرشاة · Ctrl+Z = تراجع</small></div>

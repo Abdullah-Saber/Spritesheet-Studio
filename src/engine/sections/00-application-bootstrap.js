@@ -9,4 +9,4 @@
     const ch = id => $(id).checked;
     const st = message => { $('st').textContent = message; };
     const ANIMS = Object.freeze(['idle', 'walk', 'run', 'jump', 'attack', 'hurt']);
-    const debugState = { background: null, orientation: null, rig: null };
+    const debugState = { background: null, orientation: null, sourcePose: null, rig: null };

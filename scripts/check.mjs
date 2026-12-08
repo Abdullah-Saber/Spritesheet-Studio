@@ -21,7 +21,7 @@ if (runtimeMarkers.some((value, index) => value !== index)) {
   throw new Error('Runtime sections are not in deterministic 00–17 order.');
 }
 
-const helpers = ['index.js', 'colors.js', 'transforms.js', 'bones.js', 'skinning.js', 'history.js'];
+const helpers = ['index.js', 'colors.js', 'transforms.js', 'bones.js', 'skinning.js', 'history.js', 'pose.js'];
 for (const file of helpers) {
   const helperPath = path.join(root, 'src/engine/core', file);
   const source = await readFile(helperPath, 'utf8');
@@ -54,6 +54,9 @@ const rest = core.weightedDeform(10, 20, [{ b: 0, w: 1 }], { 0: [1, 0, 0, 1, 0, 
 assert.deepEqual(rest, [10, 20]);
 assert.ok(core.foldoverSeverity(10, -10) > 0.5);
 assert.equal(core.foldoverSeverity(10, 10), 0);
+const field = core.buildInfluenceField([{ x: 4, y: 0, inside: true, owner: 0, manual: -2, allowed: [0, 1] }, { x: 0, y: 0, inside: false, owner: 0, manual: -2, allowed: [0] }], [{ h: [0, 0], t: [10, 0], autoHalfWidth: 4, p: -1 }, { h: [10, 0], t: [20, 0], autoHalfWidth: 4, p: 0 }]);
+assert.equal(field.vertices[1].length, 0);
+assert.ok(Math.abs(field.vertices[0].reduce((s, it) => s + it.w, 0) - 1) < 1e-9);
 
 const build = spawnSync(process.execPath, [path.join(root, 'scripts/build.mjs'), '--single'], {
   cwd: root,
@@ -70,4 +73,4 @@ if (!singleFile.includes('Spritesheet Studio v5.9.1 — Single-file Test Build')
 if (!singleFile.includes("defineProperty(window, 'SpritesheetStudio'")) throw new Error('Diagnostics API missing from single-file build.');
 if (/<script[^>]+src=|<link[^>]+href="https?:/i.test(singleFile)) throw new Error('Single-file build unexpectedly references external assets.');
 
-console.log('Checks passed: 18 ordered engine sections, 6 ES modules, pure-helper unit checks, source/runtime syntax, modular build, and standalone build.');
+console.log('Checks passed: 18 ordered engine sections, 7 ES modules, pure-helper unit checks, source/runtime syntax, modular build, and standalone build.');

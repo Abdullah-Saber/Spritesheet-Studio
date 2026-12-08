@@ -24,6 +24,23 @@
         x.globalAlpha = .9;
         x.drawImage(spr, 0, 0, ed.width, ed.height);
         x.globalAlpha = 1;
+        if (ch('infHeat') && mesh && sel >= 0 && !drag) {
+            x.save();
+            const radius = Math.max(2, Math.min(7, es * 2.2));
+            for (const q of mesh.vertices) {
+                if (q.out || !q.inf?.length) continue;
+                const hit = q.inf.find(it => it.b === sel);
+                const w = hit?.w || 0;
+                if (w <= 0) continue;
+                // Blue = weak, yellow = medium, red = strong; alpha preserves the sprite.
+                const hue = 235 - Math.round(Math.min(1, w) * 235);
+                x.fillStyle = `hsla(${hue}, 95%, 55%, ${Math.min(.72, .18 + w * .58)})`;
+                x.beginPath();
+                x.arc(q.x * es, q.y * es, radius * (.65 + w), 0, Math.PI * 2);
+                x.fill();
+            }
+            x.restore();
+        }
         if (ch('rg') && !drag && !brushDown)
             bones.forEach((b, i) => {
                 if (!layers[i])

@@ -221,12 +221,18 @@
         return { mode, facing, symmetry: sym, confidence: Math.max(.3, Math.min(.95, conf)), reasons,
             signals: { aspect: +aspect.toFixed(2), splitRatio: +splitRatio.toFixed(2), relDepth: +relDepth.toFixed(2), symmetry: +sym.toFixed(2), headOffset: +headOffset.toFixed(1) } };
     }
-    const ORIENT_LABEL = { front: 'أمامي (واقف بوجهك)', side: 'جانبي (بروفايل)', horizontal: 'أفقي (بالعرض)' };
+    const ORIENT_LABEL = { front: 'أمامي (واقف بوجهك)', side: 'جانبي (بروفايل)', threequarter: 'ثلاثة أرباع (يدوي)', horizontal: 'أفقي (بالعرض)', unknown: 'غير واضح (fallback)' };
+    const POSE_LABEL = { t: 'T-Pose', a: 'A-Pose', neutral: 'ذراعان لأسفل / Neutral', crouched: 'Crouched', custom: 'Custom / غير معروف' };
+    function sourcePoseLine() {
+        const p = sourcePose || { type: 'custom', confidence: 0 };
+        const locked = v('pose') !== 'auto' ? ' [مثبّتة يدويًا]' : ' [كشف تلقائي]';
+        return `الوضعية المصدر: ${POSE_LABEL[p.type] || POSE_LABEL.custom}${locked} · ثقة ${Math.round((p.confidence || 0) * 100)}%`;
+    }
     function orientationLine() {
         const o = orientation;
         const dir = o.mode === 'side' ? (o.facing >= 0 ? '→ يواجه اليمين' : '← يواجه اليسار') : '';
         const locked = v('orient') !== 'auto' ? ' [مثبّت يدويًا]' : ' [كشف تلقائي]';
-        return `المنظور: ${ORIENT_LABEL[o.mode]}${o.mode === 'side' ? ' ' + dir : ''}${locked} · ثقة ${Math.round(o.confidence * 100)}% · تناظر ${Math.round(o.symmetry * 100)}%. ${o.reasons.slice(0, 3).join(' · ') || ''}`;
+        return `المنظور: ${ORIENT_LABEL[o.mode] || ORIENT_LABEL.unknown}${o.mode === 'side' ? ' ' + dir : ''}${locked} · ثقة ${Math.round(o.confidence * 100)}% · تناظر ${Math.round(o.symmetry * 100)}%. ${o.reasons.slice(0, 3).join(' · ') || ''} — ${sourcePoseLine()}`;
     }
     function updateOrientBox() {
         const el = $('orientBox');
@@ -240,6 +246,7 @@
         el.textContent = orientationLine();
         // Debug hook so tests (and curious users) can read the raw detector signals.
         debugState.orientation = { ...orientation, reasons: [...(orientation.reasons || [])], signals: orientation.signals ? { ...orientation.signals } : null };
+        debugState.sourcePose = sourcePose ? { ...sourcePose, metrics: sourcePose.metrics ? { ...sourcePose.metrics } : {} } : null;
     }
     /* Follow the limb's medial ridge (alpha only, colour-blind) from p along dir until the silhouette ends or widens into the body. */
     function traceLimb(p, dir, maxLen) {

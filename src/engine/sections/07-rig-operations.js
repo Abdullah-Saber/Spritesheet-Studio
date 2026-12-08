@@ -193,9 +193,10 @@
         updateOrientBox();
         const pct = Math.round((rigAnalysis?.confidence || 0) * 100);
         const orientTxt = orientationLine();
+        const poseTxt = sourcePoseLine();
         const poseArms = rigAnalysis?.armPoseL || rigAnalysis?.armPoseR ? ` تتبّع الذراعين من وضعية السيلويت: يسار ${rigAnalysis?.armPoseL ? Math.round(rigAnalysis.armPoseL.confidence * 100) + '%' : 'fallback'}، يمين ${rigAnalysis?.armPoseR ? Math.round(rigAnalysis.armPoseR.confidence * 100) + '%' : 'fallback'}.` : '';
         const poseContacts = bones.filter(b => b.contactLock && b.contactAuto).length;
-        $('rigReport').textContent = (k === 'human' ? `اكتمل Pose-Aware Auto-Rig — وضوح هندسي عام ${pct}%. تم حفظ Rest Pose وطول وزاوية كل عظمة، وتكييف حرية الحركة حسب الوضعية.${poseArms}${poseContacts ? ` تم اقتراح ${poseContacts} نقطة تلامس تلقائيًا (يد داخل الجذع/وضعية مطوية).` : ''} راجع نقاط الكوع والرسغ قبل اعتماد الحركة؛ التحليل هندسي وليس نموذج رؤية تشريحيًا مدرّبًا.` : `تم تطبيق ${k} preset مع حفظ Rest Pose وتكييف الحركة حسب نوع العظمة.`) + ` ${orientTxt}`;
+        $('rigReport').textContent = (k === 'human' ? `اكتمل Pose-Aware Auto-Rig — وضوح هندسي عام ${pct}%. تم حفظ Rest Pose وطول وزاوية كل عظمة، وتكييف حرية الحركة حسب الوضعية.${poseArms}${poseContacts ? ` تم اقتراح ${poseContacts} نقطة تلامس تلقائيًا (يد داخل الجذع/وضعية مطوية).` : ''} راجع نقاط الكوع والرسغ قبل اعتماد الحركة؛ التحليل هندسي وليس نموذج رؤية تشريحيًا مدرّبًا.` : `تم تطبيق ${k} preset مع حفظ Rest Pose وتكييف الحركة حسب نوع العظمة.`) + ` ${orientTxt} ${poseTxt}`;
         st('Smart Auto-Rig اكتمل — اتمدّت ' + snapped + ' عظمة لآخر الطرف. راجع المفاصل والأزواج.');
         historyCommit();
     }

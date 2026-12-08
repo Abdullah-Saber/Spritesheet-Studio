@@ -13,7 +13,7 @@
             ys.push(y);
         if (ys[ys.length - 1] !== H - 1)
             ys.push(H - 1);
-        const cols = xs.length, rows = ys.length, vertices = [], jointBlend = Math.max(3, H * (+v('jr') / 100) * .30);
+        const cols = xs.length, rows = ys.length, vertices = [], fieldPoints = [], jointBlend = Math.max(3, H * (+v('jr') / 100) * .30);
         const maxInf = MAX_INFLUENCES;
         for (let y = 0; y < rows; y++)
             for (let x = 0; x < cols; x++) {
@@ -21,6 +21,7 @@
                 const inside = A[pix] > 10;
                 if (!nb) {
                     vertices.push({ x: px, y: py, inf: [], out: inside ? 0 : 1 });
+                    fieldPoints.push(null);
                     continue;
                 }
                 // Manual influence edits take priority over automatic corridor ownership
@@ -40,6 +41,7 @@
                     // leaves the vertex at its rest pose, and mark it so the renderer
                     // skips fully-exterior triangles (no texture work outside the body).
                     vertices.push({ x: px, y: py, inf: [], out: 1, owner });
+                    fieldPoints.push({ x: px, y: py, inside: false, owner, manual: -2, allowed: [] });
                     continue;
                 }
                 // Allowed bones: the owner plus hierarchy-connected neighbours whose
@@ -59,20 +61,25 @@
                     const jr = jointBlend + Math.max(2, (bones[bi].autoHalfWidth || 2) * .22);
                     if (Math.hypot(px - joint[0], py - joint[1]) <= jr) allowed.push(bi);
                 }
-                // Distance-to-segment falloff with owner + connectivity boosts, computed
-                // in the shared pure skinning module so the math is unit-tested.
-                const raw = computeInfluenceWeights(px, py, bones, allowed, { owner, jointBlend, ownerBoost: 2.8 });
-                let infs = packInfluences(raw, maxInf, 1e-4);
-                if (!infs.length && owner >= 0) infs = [{ b: owner, w: 1 }];
-                vertices.push({ x: px, y: py, inf: infs, out: 0, owner });
+                fieldPoints.push({ x: px, y: py, inside, owner, manual, allowed });
+                vertices.push({ x: px, y: py, inf: [], out: 0, owner });
             }
+        if (nb) {
+            const field = buildInfluenceField(fieldPoints, bones, { maxInfluences: maxInf, jointBlend,
+                ownerBoost: 1.35, connectivityBoost: 1.18 });
+            for (let i = 0; i < vertices.length; i++)
+                if (fieldPoints[i]) vertices[i].inf = field.vertices[i];
+            mesh = { cols, rows, xs, ys, vertices, tris: [], influenceStats: field.stats };
+        }
         const tris = [];
         for (let y = 0; y < rows - 1; y++)
             for (let x = 0; x < cols - 1; x++) {
                 const a = y * cols + x, b = a + 1, c = a + cols, d = c + 1;
                 tris.push([a, b, d], [a, d, c]);
             }
-        mesh = { cols, rows, xs, ys, vertices, tris };
+        if (!mesh || mesh.cols !== cols)
+            mesh = { cols, rows, xs, ys, vertices, tris, influenceStats: { totalVertices: vertices.length, influencedVertices: 0, multiInfluenceVertices: 0, averageWeight: 0, byBone: bones.map(() => ({ vertices: 0, averageWeight: 0, maxWeight: 0, bounds: null })) } };
+        else mesh.tris = tris;
     }
     /* ---------- gap fillers: swept joint caps + inpainted underlays ---------- */
     function buildFillLayers(labels, W, H, mult) {
@@ -452,7 +459,8 @@
                 labels: new Int16Array(labels),
                 underlayPixels: underStats.reduce((sum, item) => sum + (item.pixels || 0), 0),
                 regions: regionCount,
-                manualOverridePixels: manualCount
+                manualOverridePixels: manualCount,
+                influenceField: mesh?.influenceStats || null
             };
             computeSwingLimits();
             if (sel >= 0 && sel < nb)
@@ -469,7 +477,11 @@
             const clampTxt = clamped ? ` حدود تأرجح آمنة اتحددت لـ ${clamped} عظمة.` : '';
             const hiddenPixels = underStats.reduce((a, q) => a + (q.pixels || 0), 0), hiddenParents = underStats.filter(q => (q.pixels || 0) > 0).length;
             const hiddenTxt = !ch('ui') ? ' ترميم المناطق المخفية متوقف.' : hiddenPixels ? ` أعيد بناء ${hiddenPixels} بكسل مخفي من ألوان أصلية في الباليت خلف ${hiddenParents} منطقة/عظمة أم.` : ' لم يُكتشف تداخل مؤكد يحتاج ترميمًا خلف العظام؛ جرّب زيادة مدى الترميم أو راجع ترتيب الأب/الابن.';
-            $('rigReport').textContent = `تم تحليل ${nb} عظمة: توزيع بملكية بكسل حصرية وممرات تشريحية خاصة بكل عظمة. تغطية السيلويت ${coveragePercent.toFixed(1)}% (${unmappedPixels} بكسل غير مسند — غالبًا ظلال أو تفاصيل بعيدة عن محور العظام).${topologyTxt}${ovlTxt}${thinTxt}${clampTxt} تم تصحيح ${corridorMoved} بكسل خرج عن الممرات قبل التثبيت.${hiddenTxt}${uncertain ? ` توجد ${uncertain} عظمة بثقة هندسية منخفضة.` : ''}${misplaced ? ` ${misplaced} عظمة خطها بره حدود الجسم — راجع لون منطقتها.` : ''}`;
+            const fieldStats = mesh?.influenceStats;
+            const fieldTxt = fieldStats ? ` شبكة التأثير: ${fieldStats.multiInfluenceVertices} نقطة متعددة التأثير من ${fieldStats.influencedVertices}، بمتوسط وزن ${fieldStats.averageWeight.toFixed(2)}.` : '';
+            $('rigReport').textContent = `تم تحليل ${nb} عظمة: توزيع بملكية بكسل حصرية وممرات تشريحية خاصة بكل عظمة.${fieldTxt} تغطية السيلويت ${coveragePercent.toFixed(1)}% (${unmappedPixels} بكسل غير مسند — غالبًا ظلال أو تفاصيل بعيدة عن محور العظام).${topologyTxt}${ovlTxt}${thinTxt}${clampTxt} تم تصحيح ${corridorMoved} بكسل خرج عن الممرات قبل التثبيت.${hiddenTxt}${uncertain ? ` توجد ${uncertain} عظمة بثقة هندسية منخفضة.` : ''}${misplaced ? ` ${misplaced} عظمة خطها بره حدود الجسم — راجع لون منطقتها.` : ''}`;
         }
         buildMesh();
+        if (debugState.rig)
+            debugState.rig.influenceField = mesh?.influenceStats || null;
     }

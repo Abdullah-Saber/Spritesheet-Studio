@@ -245,3 +245,49 @@ export const computeInfluenceWeights = (px, py, bones, allowed, opts = {}) => {
     }
     return out;
 };
+
+/** Build a deterministic continuous influence field for mesh points. */
+export const buildInfluenceField = (points, bones, opts = {}) => {
+    const max = opts.maxInfluences ?? MAX_INFLUENCES;
+    const jointBlend = opts.jointBlend ?? 8;
+    const ownerBoost = opts.ownerBoost ?? 1.35;
+    const connectivityBoost = opts.connectivityBoost ?? 1.18;
+    const vertices = [], byBone = bones.map(() => ({ vertices: 0, weightSum: 0, maxWeight: 0,
+        bounds: { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity } }));
+    let influenced = 0, multi = 0, weightSum = 0;
+    for (const p of points) {
+        let inf = [];
+        const owner = Number.isInteger(p.owner) ? p.owner : -1;
+        if (p.inside) {
+            if (Number.isInteger(p.manual) && p.manual >= 0 && p.manual < bones.length)
+                inf = [{ b: p.manual, w: 1 }];
+            else {
+                const allowed = Array.isArray(p.allowed) ? p.allowed : bones.map((_, i) => i);
+                inf = packInfluences(computeInfluenceWeights(p.x, p.y, bones, allowed, {
+                    owner, ownerBoost, connectivityBoost, jointBlend
+                }), max, opts.epsilon ?? 1e-4);
+                if (!inf.length && owner >= 0) inf = [{ b: owner, w: 1 }];
+            }
+        }
+        vertices.push(inf);
+        if (!inf.length) continue;
+        influenced++;
+        if (inf.length > 1) multi++;
+        for (const it of inf) {
+            const q = byBone[it.b];
+            if (!q) continue;
+            q.vertices++; q.weightSum += it.w; q.maxWeight = Math.max(q.maxWeight, it.w);
+            q.bounds.minX = Math.min(q.bounds.minX, p.x); q.bounds.minY = Math.min(q.bounds.minY, p.y);
+            q.bounds.maxX = Math.max(q.bounds.maxX, p.x); q.bounds.maxY = Math.max(q.bounds.maxY, p.y);
+            weightSum += it.w;
+        }
+    }
+    for (const q of byBone) {
+        q.averageWeight = q.vertices ? q.weightSum / q.vertices : 0;
+        q.bounds = q.vertices ? { x: q.bounds.minX, y: q.bounds.minY,
+            width: q.bounds.maxX - q.bounds.minX, height: q.bounds.maxY - q.bounds.minY } : null;
+        delete q.weightSum;
+    }
+    return { vertices, stats: { totalVertices: points.length, influencedVertices: influenced,
+        multiInfluenceVertices: multi, averageWeight: influenced ? weightSum / influenced : 0, byBone } };
+};
