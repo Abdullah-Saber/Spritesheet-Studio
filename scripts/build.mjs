@@ -46,19 +46,21 @@ async function buildRuntime() {
   const imports = [
     "import { col, hslToRgb } from './core/colors.js';",
     "import { mul, rotAbout, scaleAbout, ds } from './core/transforms.js';",
-    "import { B } from './core/bones.js';"
+    "import { B } from './core/bones.js';",
+    "import { MAX_INFLUENCES, applyMat, triangleArea, normalizeWeights, packInfluences, weightedDeform, foldoverSeverity, stretchSeverity, mitigateFoldover, computeInfluenceWeights } from './core/skinning.js';"
   ].join('\n');
 
   return `${imports}\n\n(() => {\n  'use strict';\n\n${sections.join('\n\n')}\n\n  requestAnimationFrame(loop);\n})();\n`;
 }
 
 async function buildSingleFile() {
-  const [colors, transforms, bones] = await Promise.all([
+  const [colors, transforms, bones, skinning] = await Promise.all([
     read('engine/core/colors.js'),
     read('engine/core/transforms.js'),
-    read('engine/core/bones.js')
+    read('engine/core/bones.js'),
+    read('engine/core/skinning.js')
   ]);
-  const coreCode = [colors, transforms, bones]
+  const coreCode = [colors, transforms, bones, skinning]
     .map(source => source.replace(/^export\s+/gm, ''))
     .join('\n');
   const chunks = [];
@@ -85,7 +87,7 @@ async function build() {
   await write('main.js', await read('main.js'));
   await write('engine/runtime.js', await buildRuntime());
 
-  for (const file of ['index.js', 'colors.js', 'transforms.js', 'bones.js']) {
+  for (const file of ['index.js', 'colors.js', 'transforms.js', 'bones.js', 'skinning.js']) {
     await write(`engine/core/${file}`, await read(`engine/core/${file}`));
   }
   for (const file of ['tokens.css', 'base.css', 'components.css']) {

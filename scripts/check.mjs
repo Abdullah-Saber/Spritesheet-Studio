@@ -21,7 +21,7 @@ if (runtimeMarkers.some((value, index) => value !== index)) {
   throw new Error('Runtime sections are not in deterministic 00–17 order.');
 }
 
-const helpers = ['index.js', 'colors.js', 'transforms.js', 'bones.js'];
+const helpers = ['index.js', 'colors.js', 'transforms.js', 'bones.js', 'skinning.js'];
 for (const file of helpers) {
   const helperPath = path.join(root, 'src/engine/core', file);
   const source = await readFile(helperPath, 'utf8');
@@ -44,6 +44,17 @@ const sampleBone = core.B('test', -1, [0, 0], [3, 4], 'arm');
 assert.equal(sampleBone.restLength, 5);
 assert.equal(sampleBone.poseClass, 'unclassified');
 
+// Multi-bone skinning smoke checks (full suite in tests/skinning.test.mjs).
+assert.equal(core.MAX_INFLUENCES, 4);
+assert.deepEqual(core.applyMat([1, 0, 0, 1, 5, 7], 2, 3), [7, 10]);
+const packed = core.packInfluences([{ b: 0, w: 5 }, { b: 1, w: 3 }, { b: 2, w: 0.00001 }, { b: 3, w: 1 }], 4, 1e-4);
+assert.equal(packed.length, 3);
+assert.ok(Math.abs(packed.reduce((s, it) => s + it.w, 0) - 1) < 1e-9);
+const rest = core.weightedDeform(10, 20, [{ b: 0, w: 1 }], { 0: [1, 0, 0, 1, 0, 0] });
+assert.deepEqual(rest, [10, 20]);
+assert.ok(core.foldoverSeverity(10, -10) > 0.5);
+assert.equal(core.foldoverSeverity(10, 10), 0);
+
 const build = spawnSync(process.execPath, [path.join(root, 'scripts/build.mjs'), '--single'], {
   cwd: root,
   encoding: 'utf8'
@@ -59,4 +70,4 @@ if (!singleFile.includes('Spritesheet Studio v5.9.1 — Single-file Test Build')
 if (!singleFile.includes("defineProperty(window, 'SpritesheetStudio'")) throw new Error('Diagnostics API missing from single-file build.');
 if (/<script[^>]+src=|<link[^>]+href="https?:/i.test(singleFile)) throw new Error('Single-file build unexpectedly references external assets.');
 
-console.log('Checks passed: 18 ordered engine sections, 4 ES modules, pure-helper unit checks, source/runtime syntax, modular build, and standalone build.');
+console.log('Checks passed: 18 ordered engine sections, 5 ES modules, pure-helper unit checks, source/runtime syntax, modular build, and standalone build.');
